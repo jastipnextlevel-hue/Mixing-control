@@ -1,0 +1,19 @@
+{
+  "name": "Leader Mixing Control - PT Kharisma Abadi Sentosa",
+  "short_name": "KAS Mixing",
+  "description": "Aplikasi Kontrol Harian Leader Departemen Mixing (Offline-First)",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f1f5f9",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='108' fill='%230f172a'/%3E%3Crect x='28' y='28' width='456' height='456' rx='88' fill='none' stroke='%23f59e0b' stroke-width='14'/%3E%3Ctext x='256' y='230' text-anchor='middle' font-family='Arial,sans-serif' font-weight='900' font-size='145' fill='%23ffffff'%3EKAS%3C/text%3E%3Ctext x='256' y='345' text-anchor='middle' font-family='Arial,sans-serif' font-weight='700' font-size='72' fill='%23f59e0b'%3EMIXING%3C/text%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
