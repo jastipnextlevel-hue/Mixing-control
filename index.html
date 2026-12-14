@@ -1,0 +1,2735 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0f172a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Leader Mixing Control — PT Kharisma Abadi Sentosa</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Ctext x='32' y='40' text-anchor='middle' font-family='Arial' font-weight='900' font-size='22' fill='%23f59e0b'%3EKAS%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --navy:#0f172a; --navy-2:#1e293b; --navy-3:#334155;
+  --bg:#f1f5f9; --card:#ffffff; --border:#e2e8f0;
+  --text:#0f172a; --muted:#64748b;
+  --blue:#2563eb; --blue-bg:#eff6ff;
+  --green:#059669; --green-bg:#ecfdf5;
+  --amber:#d97706; --amber-bg:#fffbeb;
+  --red:#dc2626; --red-bg:#fef2f2;
+  --purple:#7c3aed; --purple-bg:#f5f3ff;
+  --radius:14px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.45;}
+body{padding-bottom:84px;}
+button,input,select,textarea{font-family:inherit;font-size:14px;}
+button{cursor:pointer;border:none;background:none;}
+input,select,textarea{width:100%;padding:10px 12px;border:1.5px solid var(--border);border-radius:10px;background:#fff;color:var(--text);outline:none;transition:border-color .15s;}
+input:focus,select:focus,textarea:focus{border-color:var(--blue);}
+textarea{resize:vertical;min-height:70px;}
+
+/* Header */
+.app-header{position:sticky;top:0;z-index:40;background:var(--navy);color:#fff;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 2px 10px rgba(15,23,42,.2);}
+.brand-sub{font-size:10px;letter-spacing:.8px;color:#fbbf24;font-weight:800;text-transform:uppercase;}
+.brand-title{font-size:16px;font-weight:800;letter-spacing:.2px;margin-top:1px;}
+.hdr-actions{display:flex;gap:8px;}
+.hdr-btn{position:relative;width:38px;height:38px;border-radius:11px;background:rgba(255,255,255,.1);color:#fff;display:flex;align-items:center;justify-content:center;font-size:17px;}
+.hdr-btn:active{background:rgba(255,255,255,.22);}
+.hdr-badge{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;padding:0 4px;border-radius:99px;background:#ef4444;color:#fff;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid var(--navy);}
+
+/* Main container */
+.main{max-width:680px;margin:0 auto;padding:12px;}
+
+/* Cards */
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(15,23,42,.04);}
+.card-dark{background:linear-gradient(135deg,#0f172a,#1e293b);color:#fff;border:none;}
+.card-title{font-size:15px;font-weight:800;margin:0 0 10px 0;display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.section-label{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin-bottom:6px;}
+
+/* Grids */
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+.flex-between{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.flex-wrap{display:flex;flex-wrap:wrap;gap:6px;}
+.flex-row{display:flex;align-items:center;gap:8px;}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 13px;border-radius:10px;font-weight:700;font-size:13px;transition:opacity .12s,transform .08s;}
+.btn:active{transform:scale(.98);opacity:.9;}
+.btn-primary{background:var(--blue);color:#fff;}
+.btn-dark{background:var(--navy);color:#fff;}
+.btn-green{background:var(--green);color:#fff;}
+.btn-amber{background:var(--amber);color:#fff;}
+.btn-red{background:var(--red);color:#fff;}
+.btn-soft{background:#f1f5f9;color:var(--navy);border:1px solid var(--border);}
+.btn-soft-blue{background:var(--blue-bg);color:var(--blue);border:1px solid #bfdbfe;}
+.btn-soft-green{background:var(--green-bg);color:var(--green);border:1px solid #a7f3d0;}
+.btn-soft-amber{background:var(--amber-bg);color:var(--amber);border:1px solid #fde68a;}
+.btn-soft-red{background:var(--red-bg);color:var(--red);border:1px solid #fecaca;}
+.btn-sm{padding:6px 10px;font-size:12px;border-radius:8px;}
+.btn-xs{padding:4px 8px;font-size:11px;border-radius:7px;}
+.btn-block{width:100%;}
+
+/* Badges & Pills */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:99px;font-size:11px;font-weight:700;white-space:nowrap;}
+.b-blue{background:var(--blue-bg);color:var(--blue);}
+.b-green{background:var(--green-bg);color:var(--green);}
+.b-amber{background:var(--amber-bg);color:var(--amber);}
+.b-red{background:var(--red-bg);color:var(--red);}
+.b-purple{background:var(--purple-bg);color:var(--purple);}
+.b-gray{background:#f1f5f9;color:#475569;}
+.b-dark{background:rgba(255,255,255,.15);color:#fff;}
+
+/* Sub-tabs & Chips */
+.subtabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:10px;scrollbar-width:none;}
+.subtabs::-webkit-scrollbar{display:none;}
+.subtab{padding:8px 13px;border-radius:99px;background:#fff;border:1.5px solid var(--border);color:var(--muted);font-weight:700;font-size:12px;white-space:nowrap;flex-shrink:0;}
+.subtab.active{background:var(--navy);color:#fff;border-color:var(--navy);}
+
+/* Status Filter Grid */
+.stat-box{background:#fff;border:1.5px solid var(--border);border-radius:12px;padding:10px 8px;text-align:center;cursor:pointer;transition:all .15s;}
+.stat-box.active{border-color:var(--blue);background:var(--blue-bg);box-shadow:0 0 0 2px rgba(37,99,235,.12);}
+.stat-num{font-size:20px;font-weight:900;line-height:1.1;}
+.stat-lbl{font-size:11px;font-weight:700;color:var(--muted);margin-top:3px;}
+
+/* Progress Bar */
+.prog-wrap{height:9px;background:rgba(255,255,255,.16);border-radius:99px;overflow:hidden;margin:8px 0;}
+.prog-fill{height:100%;border-radius:99px;transition:width .25s;}
+
+/* Alert Boxes */
+.alert{border-radius:11px;padding:10px 12px;margin:8px 0;font-size:12.5px;border:1.5px solid;}
+.alert-warn{background:#fffbeb;border-color:#f59e0b;color:#78350f;}
+.alert-danger{background:#fef2f2;border-color:#ef4444;color:#7f1d1d;}
+.alert-info{background:#eff6ff;border-color:#60a5fa;color:#1e3a8a;}
+.alert-ok{background:#ecfdf5;border-color:#10b981;color:#064e3b;}
+
+/* List Items */
+.item-row{padding:11px;border:1px solid var(--border);border-radius:12px;background:#fff;margin-bottom:8px;}
+.item-row:last-child{margin-bottom:0;}
+.muted{color:var(--muted);font-size:12px;}
+.small{font-size:12px;}
+.bold{font-weight:800;}
+
+/* Timeline chips */
+.time-strip{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px;}
+.time-chip{font-size:11px;background:#f8fafc;border:1px solid var(--border);border-radius:7px;padding:2px 7px;color:#334155;}
+.time-chip b{color:var(--navy);}
+
+/* Table */
+.tbl-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:10px;margin-top:8px;}
+table{width:100%;border-collapse:collapse;font-size:12.5px;}
+th{background:#f8fafc;color:var(--muted);font-weight:800;text-align:left;padding:8px;border-bottom:1px solid var(--border);white-space:nowrap;}
+td{padding:8px;border-bottom:1px solid #f1f5f9;vertical-align:top;}
+tr:last-child td{border-bottom:none;}
+.num{text-align:right;font-variant-numeric:tabular-nums;}
+
+/* Bottom Nav */
+.bnav{position:fixed;bottom:0;left:0;right:0;z-index:45;background:#fff;border-top:1px solid var(--border);display:grid;grid-template-columns:repeat(5,1fr);padding:6px 4px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -2px 10px rgba(15,23,42,.06);}
+.bnav-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:4px 2px;color:var(--muted);font-size:10.5px;font-weight:700;border-radius:10px;}
+.bnav-btn .ico{font-size:19px;line-height:1;}
+.bnav-btn.active{color:var(--blue);background:var(--blue-bg);}
+
+/* Modal */
+.modal-backdrop{position:fixed;inset:0;z-index:60;background:rgba(15,23,42,.58);display:none;align-items:flex-end;justify-content:center;}
+.modal-backdrop.open{display:flex;}
+.modal-sheet{background:#fff;width:100%;max-width:640px;max-height:90vh;border-radius:18px 18px 0 0;display:flex;flex-direction:column;overflow:hidden;animation:slideUp .18s ease-out;}
+@keyframes slideUp{from{transform:translateY(28px);opacity:.7;}to{transform:translateY(0);opacity:1;}}
+.modal-hdr{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:#f8fafc;}
+.modal-title{font-size:15px;font-weight:800;}
+.modal-close{width:32px;height:32px;border-radius:9px;background:#e2e8f0;color:var(--navy);font-weight:900;font-size:16px;}
+.modal-body{padding:14px 16px;overflow-y:auto;flex:1;}
+.modal-ftr{padding:12px 16px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end;background:#f8fafc;}
+
+.field{margin-bottom:11px;}
+.field label{display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:4px;}
+
+/* Photo Thumb & Lightbox */
+.thumb{width:76px;height:76px;object-fit:cover;border-radius:9px;border:1px solid var(--border);cursor:pointer;}
+.lightbox{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;padding:16px;flex-direction:column;gap:12px;}
+.lightbox.open{display:flex;}
+.lightbox img{max-width:100%;max-height:82vh;border-radius:10px;}
+
+/* Toast */
+.toast{position:fixed;top:68px;left:50%;transform:translateX(-50%);z-index:100;background:#0f172a;color:#fff;padding:9px 16px;border-radius:99px;font-size:12.5px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.25);display:none;max-width:92vw;text-align:center;}
+.toast.show{display:block;}
+
+.chart-canvas{width:100%;height:215px;display:block;border-radius:10px;background:#f8fafc;border:1px solid var(--border);}
+.empty-box{text-align:center;padding:24px 14px;color:var(--muted);font-size:13px;border:1.5px dashed var(--border);border-radius:12px;background:#f8fafc;}
+.check-item{display:flex;align-items:flex-start;gap:10px;padding:9px 10px;border:1px solid var(--border);border-radius:10px;margin-bottom:7px;background:#fff;}
+.check-item input[type=checkbox]{width:19px;height:19px;margin-top:2px;flex-shrink:0;accent-color:var(--green);}
+.done-text{text-decoration:line-through;color:var(--muted);}
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <div>
+    <div class="brand-sub" id="hdrCompany">PT KHARISMA ABADI SENTOSA</div>
+    <div class="brand-title">LEADER MIXING CONTROL</div>
+  </div>
+  <div class="hdr-actions">
+    <button class="hdr-btn" onclick="openAuditModal()" title="Riwayat Aktivitas">🕒</button>
+    <button class="hdr-btn" onclick="switchTab('warna')" title="Buku Warna & Catatan">
+      📖<span class="hdr-badge" id="hdrWarnBadge" style="display:none">0</span>
+    </button>
+    <button class="hdr-btn" onclick="openSettingsModal()" title="Pengaturan & Backup">⚙️</button>
+  </div>
+</header>
+
+<main class="main" id="appMain"></main>
+
+<nav class="bnav">
+  <button class="bnav-btn active" data-tab="briefing" onclick="switchTab('briefing')"><span class="ico">📋</span>Briefing</button>
+  <button class="bnav-btn" data-tab="kip" onclick="switchTab('kip')"><span class="ico">🎨</span>Order KIP</button>
+  <button class="bnav-btn" data-tab="dapur" onclick="switchTab('dapur')"><span class="ico">🧪</span>Dapur & DO</button>
+  <button class="bnav-btn" data-tab="warna" onclick="switchTab('warna')"><span class="ico">📘</span>Buku Warna</button>
+  <button class="bnav-btn" data-tab="ide" onclick="switchTab('ide')"><span class="ico">💡</span>Ide & PDF</button>
+</nav>
+
+<div class="modal-backdrop" id="modalBackdrop" onclick="if(event.target===this)closeModal()">
+  <div class="modal-sheet">
+    <div class="modal-hdr">
+      <div class="modal-title" id="modalTitle">Modal</div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-ftr" id="modalFooter"></div>
+  </div>
+</div>
+
+<div class="lightbox" id="lightbox" onclick="closeLightbox()">
+  <img id="lightboxImg" src="" alt="Foto">
+  <button class="btn btn-soft btn-sm">Tutup Foto</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+'use strict';
+
+const STORE_KEY = 'kas_mixing_leader_v5';
+const IDB_NAME = 'KAS_Mixing_Offline_DB';
+const IDB_STORE = 'appstate';
+
+const SW_SOURCE = `// Service Worker - Leader Mixing Control PT Kharisma Abadi Sentosa
+const CACHE_NAME = 'kas-mixing-control-v5';
+const PRECACHE_URLS = ['./', './index.html', './manifest.json'];
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(PRECACHE_URLS)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', (e) => {
+  if (e.request.method !== 'GET') return;
+  e.respondWith(fetch(e.request).then((r) => {
+    if (r && r.status === 200) { const cl = r.clone(); caches.open(CACHE_NAME).then((c) => c.put(e.request, cl)); }
+    return r;
+  }).catch(() => caches.match(e.request).then((c) => c || caches.match('./index.html'))));
+});`;
+
+// ===== DATE & HELPERS =====
+function pad2(n){ return String(n).padStart(2,'0'); }
+function todayISO(){
+  const d = new Date();
+  return d.getFullYear() + '-' + pad2(d.getMonth()+1) + '-' + pad2(d.getDate());
+}
+function offsetISO(days){
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.getFullYear() + '-' + pad2(d.getMonth()+1) + '-' + pad2(d.getDate());
+}
+function nowTime(){
+  const d = new Date();
+  return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+}
+function fmtDateID(iso){
+  if(!iso) return '-';
+  const p = String(iso).split('-');
+  if(p.length !== 3) return iso;
+  const bln = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+  return parseInt(p[2],10) + ' ' + (bln[parseInt(p[1],10)-1]||p[1]) + ' ' + p[0];
+}
+function fmtShortDate(iso){
+  if(!iso) return '-';
+  const p = String(iso).split('-');
+  return p.length===3 ? p[2]+'/'+p[1] : iso;
+}
+function fmtNum(n, dec){
+  const v = Number(n) || 0;
+  return v.toLocaleString('id-ID', {maximumFractionDigits: dec===undefined?1:dec, minimumFractionDigits: 0});
+}
+function uid(prefix){
+  return (prefix||'id') + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2,6);
+}
+function esc(s){
+  return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+function toast(msg){
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(()=>el.classList.remove('show'), 2600);
+}
+function copyText(text, okMsg){
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(()=>toast(okMsg||'Berhasil disalin!')).catch(()=>fallbackCopy(text, okMsg));
+  } else fallbackCopy(text, okMsg);
+}
+function fallbackCopy(text, okMsg){
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position='fixed'; ta.style.opacity='0';
+  document.body.appendChild(ta); ta.select();
+  try{ document.execCommand('copy'); toast(okMsg||'Berhasil disalin!'); }catch(e){ toast('Gagal menyalin otomatis'); }
+  document.body.removeChild(ta);
+}
+function compressImageFile(file, cb){
+  if(!file){ cb(''); return; }
+  const reader = new FileReader();
+  reader.onload = function(ev){
+    const img = new Image();
+    img.onload = function(){
+      const maxW = 760;
+      let w = img.width, h = img.height;
+      if(w > maxW){ h = Math.round(h * maxW / w); w = maxW; }
+      const cv = document.createElement('canvas');
+      cv.width = w; cv.height = h;
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0,0,w,h);
+      ctx.drawImage(img,0,0,w,h);
+      cb(cv.toDataURL('image/jpeg', 0.72));
+    };
+    img.onerror = function(){ cb(''); };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+// ===== DEFAULT SAMPLE DATA =====
+function createSeedState(emptyMode){
+  const t0 = todayISO();
+  const t1 = offsetISO(-1);
+  const t2 = offsetISO(-2);
+  const t3 = offsetISO(-3);
+  const t4 = offsetISO(-4);
+
+  const stocks = [
+    {id:'stk_cor_base', name:'Corona Base', category:'Uncolor', layer:'Base', kg: emptyMode?0:820, minKg:200, planKg:0, note:'Plastisol Base utama'},
+    {id:'stk_cor_skin', name:'Corona Skin', category:'Uncolor', layer:'Skin', kg: emptyMode?0:540, minKg:200, planKg:0, note:'Plastisol Skin utama'},
+    {id:'stk_lan_base', name:'Lancer Base', category:'Uncolor', layer:'Base', kg: emptyMode?0:310, minKg:150, planKg:0, note:''},
+    {id:'stk_lan_skin', name:'Lancer Skin', category:'Uncolor', layer:'Skin', kg: emptyMode?0:120, minKg:150, planKg:400, note:'Stok mulai tipis'},
+    {id:'stk_sb1_base', name:'SB 1 Base', category:'Uncolor', layer:'Base', kg: emptyMode?0:250, minKg:100, planKg:0, note:''},
+    {id:'stk_sb1_skin', name:'SB 1 Skin', category:'Uncolor', layer:'Skin', kg: emptyMode?0:180, minKg:100, planKg:0, note:''},
+    {id:'stk_sb2_base', name:'SB 2 Base', category:'Uncolor', layer:'Base', kg: emptyMode?0:140, minKg:100, planKg:0, note:''},
+    {id:'stk_sb2_skin', name:'SB 2 Skin', category:'Uncolor', layer:'Skin', kg: emptyMode?0:90, minKg:100, planKg:0, note:''},
+    {id:'stk_lem_pvc', name:'Lem PVC 1', category:'Lem', layer:'Lem', kg: emptyMode?0:400, minKg:150, planKg:0, note:'Kirim ke coating sesuai timbangan tong'},
+    {id:'stk_lem_lan', name:'Lem Lancer', category:'Lem', layer:'Lem', kg: emptyMode?0:190, minKg:150, planKg:0, note:''}
+  ];
+
+  const doItems = [
+    {id:'do_resin', name:'Resin PVC (PSM / PRF)', type:'Serbuk', status:'Aman', qtyNote:''},
+    {id:'do_omya', name:'Omya / Omiacla', type:'Serbuk', status: emptyMode?'Aman':'Menipis', qtyNote: emptyMode?'':'Sisa 12 sak'},
+    {id:'do_foam', name:'Foaming / Blowing Agent', type:'Serbuk', status:'Aman', qtyNote:''},
+    {id:'do_stab', name:'Stabilizer', type:'Serbuk', status:'Aman', qtyNote:''},
+    {id:'do_tio2', name:'Pigmen Putih (TiO2)', type:'Serbuk', status: emptyMode?'Aman':'Wajib DO', qtyNote: emptyMode?'':'Butuh 5 sak pagi ini'},
+    {id:'do_dinp', name:'DINP', type:'Cairan', status:'Aman', qtyNote:''},
+    {id:'do_dotp', name:'DOTP', type:'Cairan', status:'Aman', qtyNote:''},
+    {id:'do_txib', name:'TXIB', type:'Cairan', status: emptyMode?'Aman':'Wajib DO', qtyNote: emptyMode?'':'Sisa setengah drum'},
+    {id:'do_paraf', name:'Paraffin', type:'Cairan', status:'Aman', qtyNote:''}
+  ];
+
+  const formulas = [
+    {
+      id:'frm_corona_base',
+      name:'Corona Base (Contoh PHR)',
+      category:'Uncolor',
+      mode:'PHR',
+      refTotalKg:1400,
+      note:'Contoh struktur resep berbasis PHR (Resin = 100). Silakan sesuaikan angka PHR asli pabrik.',
+      items:[
+        {name:'Resin PVC (PSM/PRF)', val:100, isResin:true},
+        {name:'DINP / DOTP', val:75, isResin:false},
+        {name:'Omya / Omiacla', val:40, isResin:false},
+        {name:'Paraffin / TXIB', val:12, isResin:false},
+        {name:'Foaming Agent', val:4.5, isResin:false},
+        {name:'Stabilizer', val:2.5, isResin:false}
+      ]
+    },
+    {
+      id:'frm_corona_skin_kg',
+      name:'Corona Skin (Contoh Patokan 1.400 kg)',
+      category:'Uncolor',
+      mode:'KG',
+      refTotalKg:1400,
+      note:'Contoh konversi proporsional dari batch patokan 1.400 kg (otomatis tampil PHR & %).',
+      items:[
+        {name:'Resin PVC', val:545, isResin:true},
+        {name:'DINP', val:430, isResin:false},
+        {name:'Omya', val:260, isResin:false},
+        {name:'TXIB / Paraffin', val:125, isResin:false},
+        {name:'Stabilizer & Aditif', val:40, isResin:false}
+      ]
+    }
+  ];
+
+  if(emptyMode){
+    return {
+      settings:{company:'PT KHARISMA ABADI SENTOSA', leader:'Rizal', superior:'Bapak Rasyid / Bapak Edi', targetHarian:9000, targetManajer:10000, resinBagKg:25},
+      dailyRecaps:{},
+      briefingNotes:[],
+      shift2Jobs:[],
+      kips:[],
+      stocks: stocks,
+      lemDispatches:[],
+      sisaStocks:[],
+      doItems: doItems,
+      formulas: formulas,
+      folders:[],
+      ideas:[],
+      audit:[{ts:t0+' '+nowTime(), action:'Reset Bersih', detail:'Data contoh dikosongkan. Siap input data asli pabrik.'}]
+    };
+  }
+
+  return {
+    settings:{company:'PT KHARISMA ABADI SENTOSA', leader:'Rizal', superior:'Bapak Rasyid / Bapak Edi', targetHarian:9000, targetManajer:10000, resinBagKg:25},
+    dailyRecaps:{
+      [t4]:{meter:9400, kg:2820, mode:'manual', statusNote:'Lancar', detail:'Aliran tong aman, tidak ada antrian filtering.'},
+      [t3]:{meter:8150, kg:2450, mode:'manual', statusNote:'Trouble', detail:'Tunggu tong kosong 1,5 jam di shift pagi + adjust warna hijau.'},
+      [t2]:{meter:10200, kg:3060, mode:'manual', statusNote:'Lancar', detail:'Tembus target manajer 10.000 m, stok uncolor siap dari malam.'},
+      [t1]:{meter:8650, kg:2610, mode:'manual', statusNote:'Trouble', detail:'Monyl saringan sobek saat filtering + Shift 2 ketarik bantu coating.'}
+    },
+    briefingNotes:[
+      {id:'br1', date:t0, cat:'Evaluasi Kemarin', text:'Sampaikan capaian kemarin 8.650 m (kurang 350 m dari target 9.000 m) karena monyl sobek & tong telat cuci.', done:false},
+      {id:'br2', date:t0, cat:'Arahan Atasan', text:'Prioritaskan order Hammer Green pagi ini, perhatikan tambahan pigmen sesuai feedback Printing.', done:false},
+      {id:'br3', date:t0, cat:'Info Lapangan', text:'Cek stok TXIB & TiO2 pagi ini untuk segera diajukan DO.', done:false}
+    ],
+    shift2Jobs:[
+      {id:'s2_1', date:t0, type:'Bikin Sol/Uncolor', text:'Bikin Lancer Skin 1 batch (400 kg) untuk kebutuhan besok pagi', status:'Belum', note:''},
+      {id:'s2_2', date:t0, type:'Matching Hitam', text:'Habiskan obat sisa campur (Skin 85 kg) untuk orderan warna Hitam', status:'Belum', note:''},
+      {id:'s2_3', date:t0, type:'Filtering', text:'Saring sisa batch Corona Base sore jika tidak ketarik bantu Coating', status:'Belum', note:''}
+    ],
+    kips:[
+      {
+        id:'kip_1', date:t0, noKip:'KIP-2612-01', desain:'Hammer', warna:'Green', meter:2800,
+        skinKg:280, skinSourceType:'Uncolor', skinSourceId:'stk_cor_skin', skinSourceName:'Corona Skin',
+        baseKg:360, baseSourceType:'Uncolor', baseSourceId:'stk_cor_base', baseSourceName:'Corona Base',
+        status:'Kirim Coating', trouble:'',
+        times:{turun:'08:05', coloring:'08:20', acc:'09:15', filtering:'09:25', kirim:'10:10'},
+        accBy:'Pak Edi', note:'Sudah dilebihkan pigmen hijau 120 gr sesuai catatan Printing.'
+      },
+      {
+        id:'kip_2', date:t0, noKip:'KIP-2612-02', desain:'Pegasus', warna:'Blue', meter:2400,
+        skinKg:220, skinSourceType:'Uncolor', skinSourceId:'stk_cor_skin', skinSourceName:'Corona Skin',
+        baseKg:300, baseSourceType:'Uncolor', baseSourceId:'stk_cor_base', baseSourceName:'Corona Base',
+        status:'Tunggu ACC', trouble:'Pigmen Baru / Adjust',
+        times:{turun:'09:30', coloring:'09:45', acc:'', filtering:'', kirim:''},
+        accBy:'', note:'Cek kelarutan pigmen biru baru.'
+      },
+      {
+        id:'kip_3', date:t0, noKip:'KIP-2612-03', desain:'Hammer', warna:'Hitam', meter:3500,
+        skinKg:180, skinSourceType:'Sisa', skinSourceId:'sisa_1', skinSourceName:'Sisa Campur (Skin)',
+        baseKg:420, baseSourceType:'Uncolor', baseSourceId:'stk_cor_base', baseSourceName:'Corona Base',
+        status:'Filtering', trouble:'Tunggu Tong',
+        times:{turun:'10:15', coloring:'10:30', acc:'11:05', filtering:'11:20', kirim:''},
+        accBy:'Rizal', note:'Pakai obat sisa campur, hemat uncolor baru.'
+      }
+    ],
+    stocks: stocks,
+    lemDispatches:[
+      {id:'ld_1', stockId:'stk_lem_pvc', stockName:'Lem PVC 1', date:t0, time:'09:00', kg:196, note:'Pengiriman tong ke-1 ke Coating'}
+    ],
+    sisaStocks:[
+      {id:'sisa_1', layer:'Skin', formula:'Corona Skin', warna:'Campur (Untuk Hitam)', kg:85, lokasi:'Tong #14', date:t1, note:'Sisa coating kemarin, bagus untuk hitam'},
+      {id:'sisa_2', layer:'Base', formula:'Corona Base', warna:'Maroon', kg:110, lokasi:'Tong #07', date:t2, note:'Bisa langsung dipakai jika ada order Maroon/gelap'}
+    ],
+    doItems: doItems,
+    formulas: formulas,
+    folders:[
+      {
+        id:'fld_1', category:'Warna', title:'Hammer — Green', subtitle:'Desain Hammer | Warna Green',
+        entries:[
+          {
+            id:'en_1', date:t3, time:'14:20', pinned:true,
+            accBy:'Pak Edi',
+            issue:'Di Mixing sudah ACC sampel jalan, tapi saat masuk Printing agak kurang hijau untuk mengejar sampel QC.',
+            printingAdjust:'+120 gram Pigmen Hijau & +50 gram Putih per 300 kg Skin di Printing',
+            solution:'Untuk next batch di Mixing, langsung naikkan pigmen hijau sedikit sejak awal agar tidak bolak-balik adjust di Printing.',
+            photo:''
+          }
+        ]
+      },
+      {
+        id:'fld_2', category:'Warna', title:'Pegasus — Blue', subtitle:'Desain Pegasus | Warna Blue',
+        entries:[
+          {
+            id:'en_2', date:t2, time:'10:40', pinned:true,
+            accBy:'Pak Abdul',
+            issue:'Pigmen biru lot baru kurang cepat larut, sempat muncul bintik kecil saat dicoba di coating.',
+            printingAdjust:'Tidak ada penambahan di Printing',
+            solution:'Wajib diaduk dispersion lebih lama (+10 menit) dan cek saringan monyl rangkap sebelum kirim.',
+            photo:''
+          }
+        ]
+      },
+      {
+        id:'fld_3', category:'Uncolor', title:'Corona Base', subtitle:'Uncolor / Sol',
+        entries:[
+          {
+            id:'en_3', date:t4, time:'11:15', pinned:true,
+            accBy:'Rizal',
+            issue:'Lot bahan baku resin baru viskositas sedikit lebih kental.',
+            printingAdjust:'',
+            solution:'Pastikan urutan tuang cairan (DINP) rata di awal agar tidak menggumpal.',
+            photo:''
+          }
+        ]
+      }
+    ],
+    ideas:[
+      {id:'id_1', date:t1, cat:'Pengajuan Alat', title:'Tambah 6 Tong Cadangan Khusus Filtering', status:'Diajukan', impact:'Mengurangi lost time tunggu tong kosong hingga 1-2 jam/hari.', note:'Sudah dibahas lisan saat evaluasi kemarin.', photo:''},
+      {id:'id_2', date:t2, cat:'Masukan Operator', title:'Standar Pencucian Tong Sore Sebelum Operan Shift 2', status:'Proses', impact:'Pagi hari jam 08.00 tong sudah bersih siap pakai coloring.', note:'Koordinasi dengan 2 orang Shift 2.', photo:''}
+    ],
+    audit:[
+      {ts:t0+' 08:00', action:'Briefing Pagi', detail:'Data contoh siap diuji di lapangan. Bisa dikosongkan di menu Pengaturan.'}
+    ]
+  };
+}
+
+// ===== STORAGE ENGINE (Instant Sync LocalStorage + Silent IndexedDB Backup) =====
+function normalizeState(raw){
+  const base = createSeedState(true);
+  const s = (raw && typeof raw === 'object') ? raw : createSeedState(false);
+  s.settings = Object.assign({}, base.settings, s.settings||{});
+  if(!s.dailyRecaps || typeof s.dailyRecaps !== 'object') s.dailyRecaps = {};
+  ['briefingNotes','shift2Jobs','kips','stocks','lemDispatches','sisaStocks','doItems','formulas','folders','ideas','audit'].forEach(k=>{
+    if(!Array.isArray(s[k])) s[k] = base[k];
+  });
+  return s;
+}
+
+function loadInitialState(){
+  try{
+    const raw = localStorage.getItem(STORE_KEY);
+    if(raw) return normalizeState(JSON.parse(raw));
+  }catch(e){}
+  const seed = createSeedState(false);
+  try{ localStorage.setItem(STORE_KEY, JSON.stringify(seed)); }catch(e){}
+  return seed;
+}
+
+let STATE = loadInitialState();
+let UI = {
+  tab: 'briefing',
+  dapurSub: 'stok',
+  kipFilter: 'ALL',
+  kipDate: todayISO(),
+  chartPeriod: '7d',
+  chartMonth: todayISO().slice(0,7),
+  warnaCat: 'ALL',
+  warnaSearch: '',
+  openFolderId: null,
+  folderSort: 'desc',
+  calcFormulaId: STATE.formulas[0] ? STATE.formulas[0].id : null,
+  calcMode: 'TOTAL', // TOTAL or RESIN
+  calcTargetKg: 700,
+  calcResinBags: 10,
+  calcResinInputType: 'SAK', // SAK or KG
+  calcResinKg: 250,
+  ideFilter: 'ALL',
+  swActive: false
+};
+
+function syncIDB(data){
+  if(!window.indexedDB) return;
+  try{
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = function(e){
+      const db = e.target.result;
+      if(!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+    };
+    req.onsuccess = function(e){
+      try{
+        const db = e.target.result;
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(data, 'main');
+      }catch(err){}
+    };
+  }catch(e){}
+}
+
+function saveState(auditAction, auditDetail){
+  if(auditAction){
+    STATE.audit.unshift({ts: todayISO()+' '+nowTime(), action: auditAction, detail: auditDetail||''});
+    if(STATE.audit.length > 120) STATE.audit.length = 120;
+  }
+  try{
+    localStorage.setItem(STORE_KEY, JSON.stringify(STATE));
+  }catch(e){
+    toast('Penyimpanan lokal hampir penuh! Hapus beberapa foto lama atau Export Backup.');
+  }
+  syncIDB(STATE);
+  updateHeaderBadges();
+}
+
+// Background check IDB if localStorage was wiped
+(function checkIDBFallback(){
+  if(!window.indexedDB) return;
+  try{
+    const hasLS = !!localStorage.getItem(STORE_KEY);
+    if(hasLS) return;
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onsuccess = function(e){
+      const db = e.target.result;
+      if(!db.objectStoreNames.contains(IDB_STORE)) return;
+      const tx = db.transaction(IDB_STORE, 'readonly');
+      const g = tx.objectStore(IDB_STORE).get('main');
+      g.onsuccess = function(){
+        if(g.result){
+          STATE = normalizeState(g.result);
+          try{ localStorage.setItem(STORE_KEY, JSON.stringify(STATE)); }catch(err){}
+          render();
+        }
+      };
+    };
+  }catch(e){}
+})();
+
+// Register Service Worker
+if('serviceWorker' in navigator){
+  window.addEventListener('load', function(){
+    navigator.serviceWorker.register('./sw.js').then(function(reg){
+      UI.swActive = !!(reg.active || reg.installing || reg.waiting);
+    }).catch(function(){ UI.swActive = false; });
+  });
+}
+
+// ===== BUSINESS LOGIC HELPERS =====
+function getDayStats(iso){
+  const kipsDone = STATE.kips.filter(k => k.date === iso && k.status === 'Kirim Coating');
+  const kipMeter = kipsDone.reduce((a,k)=>a+(Number(k.meter)||0), 0);
+  const kipKg = kipsDone.reduce((a,k)=>a+(Number(k.skinKg)||0)+(Number(k.baseKg)||0), 0);
+  const kipsTrouble = STATE.kips.filter(k => k.date === iso && k.trouble).map(k => k.noKip+': '+k.trouble);
+  const rec = STATE.dailyRecaps[iso];
+  let meter = kipMeter, kg = kipKg, source = 'Otomatis KIP';
+  if(rec && rec.mode === 'manual'){
+    meter = Number(rec.meter)||0;
+    kg = Number(rec.kg)||0;
+    source = 'Rekap Admin';
+  } else if(rec && rec.mode === 'add'){
+    meter = kipMeter + (Number(rec.meter)||0);
+    kg = kipKg + (Number(rec.kg)||0);
+    source = 'KIP + Tambahan';
+  }
+  const statusNote = rec ? (rec.statusNote||'') : '';
+  const detail = rec ? (rec.detail||'') : '';
+  const allTroubles = kipsTrouble.slice();
+  if(detail) allTroubles.push((statusNote?('['+statusNote+'] '):'') + detail);
+  return {iso, meter, kg, source, kipCount: kipsDone.length, statusNote, detail, troubles: allTroubles};
+}
+
+function getPeriodDates(){
+  const dates = [];
+  if(UI.chartPeriod === 'today'){
+    dates.push(todayISO());
+  } else if(UI.chartPeriod === 'yesterday'){
+    dates.push(offsetISO(-1));
+  } else if(UI.chartPeriod === '7d'){
+    for(let i=6;i>=0;i--) dates.push(offsetISO(-i));
+  } else {
+    let ym = UI.chartMonth || todayISO().slice(0,7);
+    if(UI.chartPeriod === 'thisMonth') ym = todayISO().slice(0,7);
+    else if(UI.chartPeriod === 'lastMonth'){
+      const d = new Date(); d.setDate(1); d.setMonth(d.getMonth()-1);
+      ym = d.getFullYear() + '-' + pad2(d.getMonth()+1);
+    }
+    const [y,m] = ym.split('-').map(Number);
+    const daysInMonth = new Date(y, m, 0).getDate();
+    const today = todayISO();
+    for(let day=1; day<=daysInMonth; day++){
+      const iso = y + '-' + pad2(m) + '-' + pad2(day);
+      if(UI.chartPeriod === 'thisMonth' && iso > today) break;
+      dates.push(iso);
+    }
+  }
+  return dates;
+}
+
+function getPeriodLabel(){
+  const map = {today:'Hari Ini ('+fmtDateID(todayISO())+')', yesterday:'Kemarin ('+fmtDateID(offsetISO(-1))+')', '7d':'7 Hari Terakhir', thisMonth:'Bulan Ini ('+todayISO().slice(0,7)+')', lastMonth:'Bulan Lalu', custom:'Bulan '+UI.chartMonth};
+  return map[UI.chartPeriod] || UI.chartPeriod;
+}
+
+function countPinnedWarnings(){
+  let c = 0;
+  STATE.folders.forEach(f => (f.entries||[]).forEach(e => { if(e.pinned) c++; }));
+  return c;
+}
+
+function findMatchingFolders(desain, warna, uncolorNames){
+  const q1 = (desain||'').trim().toLowerCase();
+  const q2 = (warna||'').trim().toLowerCase();
+  const uncs = (uncolorNames||[]).map(x=>(x||'').toLowerCase()).filter(Boolean);
+  return STATE.folders.filter(f => {
+    const t = (f.title + ' ' + (f.subtitle||'')).toLowerCase();
+    const hasEntries = f.entries && f.entries.length > 0;
+    if(!hasEntries) return false;
+    if(q2 && q2.length>=2 && t.includes(q2)) return true;
+    if(q1 && q1.length>=2 && t.includes(q1)) return true;
+    if(uncs.some(u => t.includes(u))) return true;
+    return false;
+  });
+}
+
+function findMatchingSisa(warna){
+  const w = (warna||'').trim().toLowerCase();
+  if(!w) return [];
+  const isBlack = w.includes('hitam') || w.includes('black') || w.includes('blk');
+  return STATE.sisaStocks.filter(s => {
+    if((Number(s.kg)||0) <= 0) return false;
+    const sw = (s.warna||'').toLowerCase();
+    if(isBlack) return true; // semua sisa bisa dipertimbangkan untuk hitam
+    return sw.includes(w) || w.includes(sw);
+  });
+}
+
+function updateHeaderBadges(){
+  document.getElementById('hdrCompany').textContent = STATE.settings.company || 'PT KHARISMA ABADI SENTOSA';
+  const cnt = countPinnedWarnings();
+  const b = document.getElementById('hdrWarnBadge');
+  b.textContent = cnt;
+  b.style.display = cnt > 0 ? 'flex' : 'none';
+}
+
+// ===== PURE-JS OFFLINE PDF 1.4 GENERATOR (Supports Multi-Page, Tables & Embedded JPEG) =====
+function OfflinePDF(title, subtitle){
+  this.W = 595.28; this.H = 841.89; this.M = 36;
+  this.pages = [];
+  this.images = []; // {name, bytes, w, h}
+  this.curOps = [];
+  this.y = this.H - this.M;
+  this.title = title || 'LAPORAN DEPARTEMEN MIXING';
+  this.subtitle = subtitle || '';
+  this._startNewPage(true);
+}
+OfflinePDF.prototype._esc = function(s){
+  return String(s==null?'':s)
+    .replace(/[^\x20-\x7E]/g, function(ch){
+      const map = {'—':'-','–':'-','•':'-','→':'->','≥':'>=','≤':'<=','×':'x','°':' deg','±':'+/-','“':'"','”':'"','’':"'"};
+      return map[ch] || ' ';
+    })
+    .replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
+};
+OfflinePDF.prototype._startNewPage = function(isFirst){
+  if(this.curOps.length) this.pages.push(this.curOps.join('\n'));
+  this.curOps = [];
+  this.y = this.H - this.M;
+  if(isFirst){
+    // Header Banner
+    this.curOps.push('0.06 0.09 0.16 rg 36 756 523.28 50 re f');
+    this.curOps.push('0.96 0.62 0.04 rg 36 753 523.28 3 re f');
+    this.curOps.push('1 1 1 rg BT /F2 13 Tf 48 787 Td (' + this._esc(STATE.settings.company || 'PT KHARISMA ABADI SENTOSA') + ') Tj ET');
+    this.curOps.push('0.98 0.75 0.14 rg BT /F2 9 Tf 48 773 Td (DEPARTEMEN MIXING - LEADER CONTROL REPORT) Tj ET');
+    this.curOps.push('0.85 0.88 0.94 rg BT /F1 8.5 Tf 48 761 Td (' + this._esc(this.title + (this.subtitle ? ' | ' + this.subtitle : '')) + ') Tj ET');
+    this.curOps.push('0 0 0 rg');
+    this.y = 738;
+  } else {
+    this.curOps.push('0.4 0.45 0.52 rg BT /F1 8 Tf 36 815 Td (' + this._esc((STATE.settings.company||'PT KAS') + ' - ' + this.title + ' (Lanjutan)') + ') Tj ET');
+    this.curOps.push('0.85 0.88 0.92 RG 0.5 w 36 809 m 559.28 809 l S 0 0 0 rg');
+    this.y = 794;
+  }
+};
+OfflinePDF.prototype._ensureSpace = function(need){
+  if(this.y - need < 54) this._startNewPage(false);
+};
+OfflinePDF.prototype.section = function(text){
+  this._ensureSpace(26);
+  this.y -= 6;
+  this.curOps.push('0.93 0.95 0.98 rg 36 ' + (this.y - 14).toFixed(1) + ' 523.28 18 re f');
+  this.curOps.push('0.06 0.09 0.16 rg BT /F2 10 Tf 42 ' + (this.y - 9).toFixed(1) + ' Td (' + this._esc(text) + ') Tj ET');
+  this.y -= 22;
+};
+OfflinePDF.prototype.text = function(str, size, bold, indent){
+  size = size || 9; indent = indent || 0;
+  const maxChars = Math.floor((523 - indent) / (size * 0.52));
+  const rawLines = String(str||'').split('\n');
+  rawLines.forEach(rl => {
+    const words = rl.split(' ');
+    let line = '';
+    const wrapped = [];
+    words.forEach(w => {
+      if((line + ' ' + w).trim().length > maxChars){
+        if(line) wrapped.push(line);
+        line = w;
+      } else {
+        line = (line ? line + ' ' : '') + w;
+      }
+    });
+    if(line || wrapped.length===0) wrapped.push(line);
+    wrapped.forEach(ln => {
+      this._ensureSpace(size + 5);
+      this.curOps.push('0.1 0.13 0.18 rg BT /' + (bold?'F2':'F1') + ' ' + size + ' Tf ' + (36+indent) + ' ' + this.y.toFixed(1) + ' Td (' + this._esc(ln) + ') Tj ET');
+      this.y -= (size + 4.5);
+    });
+  });
+};
+OfflinePDF.prototype.table = function(headers, rows, colWidths){
+  const totalW = 523.28;
+  const n = headers.length;
+  const widths = colWidths || headers.map(()=> totalW/n);
+  const drawHeader = () => {
+    this._ensureSpace(22);
+    this.curOps.push('0.12 0.16 0.23 rg 36 ' + (this.y - 15).toFixed(1) + ' ' + totalW + ' 17 re f');
+    let x = 36;
+    headers.forEach((h,i)=>{
+      this.curOps.push('1 1 1 rg BT /F2 8 Tf ' + (x+4).toFixed(1) + ' ' + (this.y-10).toFixed(1) + ' Td (' + this._esc(h) + ') Tj ET');
+      x += widths[i];
+    });
+    this.y -= 17;
+  };
+  drawHeader();
+  rows.forEach((r, ri) => {
+    // Wrap each cell
+    const cellLines = r.map((val, ci)=>{
+      const mc = Math.max(6, Math.floor((widths[ci]-8) / 4.4));
+      const str = String(val==null?'-':val);
+      const out = [];
+      str.split('\n').forEach(part=>{
+        let cur = '';
+        part.split(' ').forEach(w=>{
+          if((cur+' '+w).trim().length > mc){
+            if(cur) out.push(cur);
+            cur = w.length > mc ? w.slice(0, mc-1)+'-' : w;
+          } else cur = (cur?cur+' ':'')+w;
+        });
+        out.push(cur);
+      });
+      return out.length ? out : ['-'];
+    });
+    const maxL = Math.max.apply(null, cellLines.map(a=>a.length));
+    const rowH = Math.max(15, maxL * 10 + 5);
+    if(this.y - rowH < 54){
+      this._startNewPage(false);
+      drawHeader();
+    }
+    if(ri % 2 === 1){
+      this.curOps.push('0.97 0.98 0.99 rg 36 ' + (this.y - rowH).toFixed(1) + ' ' + totalW + ' ' + rowH.toFixed(1) + ' re f');
+    }
+    this.curOps.push('0.85 0.88 0.92 RG 0.4 w 36 ' + (this.y - rowH).toFixed(1) + ' m ' + (36+totalW) + ' ' + (this.y - rowH).toFixed(1) + ' l S');
+    let x = 36;
+    cellLines.forEach((lines, ci)=>{
+      lines.forEach((ln, li)=>{
+        this.curOps.push('0.1 0.13 0.18 rg BT /F1 8 Tf ' + (x+4).toFixed(1) + ' ' + (this.y - 10 - li*10).toFixed(1) + ' Td (' + this._esc(ln) + ') Tj ET');
+      });
+      x += widths[ci];
+    });
+    this.y -= rowH;
+  });
+  this.y -= 8;
+};
+OfflinePDF.prototype.addJpegDataUrl = function(dataUrl, drawW, drawH){
+  if(!dataUrl || !dataUrl.startsWith('data:image/jpeg;base64,')) return;
+  try{
+    const b64 = dataUrl.split(',')[1];
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for(let i=0;i<bin.length;i++) bytes[i] = bin.charCodeAt(i);
+    // Parse JPEG SOF0/SOF2 width & height
+    let imgW = 600, imgH = 300;
+    for(let i=2; i<bytes.length-9; i++){
+      if(bytes[i]===0xFF && (bytes[i+1]===0xC0 || bytes[i+1]===0xC2)){
+        imgH = (bytes[i+5]<<8) | bytes[i+6];
+        imgW = (bytes[i+7]<<8) | bytes[i+8];
+        break;
+      }
+    }
+    const w = drawW || 523;
+    const h = drawH || Math.round(w * (imgH / imgW));
+    this._ensureSpace(h + 12);
+    const name = 'Im' + (this.images.length + 1);
+    this.images.push({name, bytes, w: imgW, h: imgH});
+    const yBottom = this.y - h;
+    this.curOps.push('q ' + w.toFixed(1) + ' 0 0 ' + h.toFixed(1) + ' 36 ' + yBottom.toFixed(1) + ' cm /' + name + ' Do Q');
+    this.y = yBottom - 10;
+  }catch(e){}
+};
+OfflinePDF.prototype.signature = function(){
+  this._ensureSpace(88);
+  this.y -= 10;
+  const sy = this.y;
+  this.curOps.push('0.35 0.4 0.48 rg BT /F1 8.5 Tf 36 ' + sy.toFixed(1) + ' Td (Dicetak: ' + this._esc(fmtDateID(todayISO()) + ' ' + nowTime() + ' WIB') + ') Tj ET');
+  this.curOps.push('0.1 0.13 0.18 rg BT /F2 9 Tf 60 ' + (sy-22).toFixed(1) + ' Td (Dibuat Oleh,) Tj ET');
+  this.curOps.push('0.1 0.13 0.18 rg BT /F2 9 Tf 370 ' + (sy-22).toFixed(1) + ' Td (Diketahui / Diperiksa Atasan,) Tj ET');
+  this.curOps.push('0.2 0.25 0.35 RG 0.6 w 50 ' + (sy-65).toFixed(1) + ' m 200 ' + (sy-65).toFixed(1) + ' l S');
+  this.curOps.push('0.2 0.25 0.35 RG 0.6 w 360 ' + (sy-65).toFixed(1) + ' m 530 ' + (sy-65).toFixed(1) + ' l S');
+  this.curOps.push('0.1 0.13 0.18 rg BT /F2 9 Tf 60 ' + (sy-77).toFixed(1) + ' Td (' + this._esc((STATE.settings.leader||'Rizal') + ' - Leader Mixing') + ') Tj ET');
+  this.curOps.push('0.1 0.13 0.18 rg BT /F1 8.5 Tf 365 ' + (sy-77).toFixed(1) + ' Td (' + this._esc(STATE.settings.superior||'Atasan / Manajer Produksi') + ') Tj ET');
+  this.y -= 86;
+};
+OfflinePDF.prototype.save = function(filename){
+  if(this.curOps.length) this.pages.push(this.curOps.join('\n'));
+  const enc = new TextEncoder();
+  const chunks = [];
+  let offset = 0;
+  const offsets = [0];
+  function pushStr(s){ const b = enc.encode(s); chunks.push(b); offset += b.length; }
+  function pushBytes(b){ chunks.push(b); offset += b.length; }
+
+  // Object numbering:
+  // 1: Catalog, 2: Pages, 3: Font F1 (Helvetica), 4: Font F2 (Helvetica-Bold)
+  // 5..(5+imgs-1): Images
+  // next: pairs of (Page, Content)
+  const imgStart = 5;
+  const pageStart = imgStart + this.images.length;
+  const pageIds = this.pages.map((_,i)=> pageStart + i*2);
+
+  pushStr('%PDF-1.4\n%\xFF\xFF\xFF\xFF\n');
+
+  // Obj 1: Catalog
+  offsets.push(offset);
+  pushStr('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+
+  // Obj 2: Pages
+  offsets.push(offset);
+  pushStr('2 0 obj\n<< /Type /Pages /Kids [' + pageIds.map(id=>id+' 0 R').join(' ') + '] /Count ' + pageIds.length + ' >>\nendobj\n');
+
+  // Obj 3 & 4: Fonts
+  offsets.push(offset);
+  pushStr('3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n');
+  offsets.push(offset);
+  pushStr('4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>\nendobj\n');
+
+  // Image XObjects
+  const xobjDict = this.images.map((im, idx) => '/' + im.name + ' ' + (imgStart+idx) + ' 0 R').join(' ');
+  this.images.forEach((im, idx) => {
+    offsets.push(offset);
+    pushStr((imgStart+idx) + ' 0 obj\n<< /Type /XObject /Subtype /Image /Width ' + im.w + ' /Height ' + im.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + im.bytes.length + ' >>\nstream\n');
+    pushBytes(im.bytes);
+    pushStr('\nendstream\nendobj\n');
+  });
+
+  // Pages & Content streams
+  this.pages.forEach((ops, idx) => {
+    const pid = pageStart + idx*2;
+    const cid = pid + 1;
+    const footer = '\n0.45 0.5 0.58 rg BT /F1 8 Tf 265 24 Td (Halaman ' + (idx+1) + ' dari ' + this.pages.length + ') Tj ET';
+    const streamBytes = enc.encode(ops + footer);
+
+    offsets.push(offset);
+    pushStr(pid + ' 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>' + (xobjDict ? ' /XObject << ' + xobjDict + ' >>' : '') + ' >> /Contents ' + cid + ' 0 R >>\nendobj\n');
+
+    offsets.push(offset);
+    pushStr(cid + ' 0 obj\n<< /Length ' + streamBytes.length + ' >>\nstream\n');
+    pushBytes(streamBytes);
+    pushStr('\nendstream\nendobj\n');
+  });
+
+  const xrefPos = offset;
+  const totalObjs = offsets.length;
+  pushStr('xref\n0 ' + totalObjs + '\n0000000000 65535 f \n');
+  for(let i=1;i<totalObjs;i++){
+    pushStr(String(offsets[i]).padStart(10,'0') + ' 00000 n \n');
+  }
+  pushStr('trailer\n<< /Size ' + totalObjs + ' /Root 1 0 R >>\nstartxref\n' + xrefPos + '\n%%EOF');
+
+  const blob = new Blob(chunks, {type:'application/pdf'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename || 'Laporan-Mixing.pdf';
+  document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(url); document.body.removeChild(a); }, 1500);
+  toast('PDF berhasil dibuat: ' + a.download);
+};
+
+// ===== CHART DRAWING (For Screen & High-Res PDF Export) =====
+function drawAchievementChart(canvas, dates, isHighRes){
+  if(!canvas) return;
+  const W = isHighRes ? 1100 : Math.max(320, canvas.clientWidth || 340);
+  const H = isHighRes ? 440 : 215;
+  const dpr = isHighRes ? 1 : (window.devicePixelRatio || 1);
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0,0,W,H);
+
+  const stats = dates.map(d => getDayStats(d));
+  const tHar = Number(STATE.settings.targetHarian)||9000;
+  const tMan = Number(STATE.settings.targetManajer)||10000;
+  const maxVal = Math.max(tMan * 1.15, ...stats.map(s=>s.meter), 1000);
+
+  const padL = isHighRes ? 76 : 46;
+  const padR = isHighRes ? 28 : 14;
+  const padT = isHighRes ? 48 : 26;
+  const padB = isHighRes ? 56 : 34;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  if(isHighRes){
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 20px Arial, sans-serif';
+    ctx.fillText('GRAFIK PENCAPAIAN METERAN MIXING -> COATING (' + getPeriodLabel() + ')', padL, 28);
+  }
+
+  // Horizontal grid lines
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.lineWidth = 1;
+  ctx.fillStyle = '#64748b';
+  ctx.font = (isHighRes?13:10) + 'px Arial, sans-serif';
+  for(let i=0;i<=4;i++){
+    const v = Math.round((maxVal/4)*i);
+    const y = padT + plotH - (v/maxVal)*plotH;
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W-padR, y); ctx.stroke();
+    ctx.textAlign = 'right';
+    ctx.fillText(fmtNum(v,0), padL - 6, y + 4);
+  }
+
+  // Bars
+  const n = Math.max(1, stats.length);
+  const slotW = plotW / n;
+  const barW = Math.min(isHighRes?48:28, Math.max(6, slotW * 0.62));
+  stats.forEach((st, idx) => {
+    const h = (st.meter / maxVal) * plotH;
+    const x = padL + idx * slotW + (slotW - barW)/2;
+    const y = padT + plotH - h;
+    ctx.fillStyle = st.meter >= tMan ? '#059669' : (st.meter >= tHar ? '#2563eb' : (st.meter > 0 ? '#f59e0b' : '#cbd5e1'));
+    ctx.fillRect(x, y, barW, Math.max(2, h));
+
+    if(st.meter > 0 && (n <= 12 || isHighRes)){
+      ctx.fillStyle = '#0f172a';
+      ctx.textAlign = 'center';
+      ctx.font = 'bold ' + (isHighRes?12:9.5) + 'px Arial, sans-serif';
+      ctx.fillText(st.meter>=1000 ? (st.meter/1000).toFixed(1)+'k' : st.meter, x + barW/2, Math.max(padT+10, y - 5));
+    }
+
+    // X label
+    const step = n > 16 ? 3 : (n > 10 ? 2 : 1);
+    if(idx % step === 0 || idx === n-1){
+      ctx.fillStyle = '#475569';
+      ctx.textAlign = 'center';
+      ctx.font = (isHighRes?12:9.5) + 'px Arial, sans-serif';
+      ctx.fillText(fmtShortDate(st.iso), x + barW/2, padT + plotH + (isHighRes?22:15));
+    }
+  });
+
+  // Target Lines
+  function drawTarget(val, color, label){
+    const y = padT + plotH - (val/maxVal)*plotH;
+    ctx.save();
+    ctx.setLineDash([6,4]);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = isHighRes ? 2.5 : 1.5;
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W-padR, y); ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = color;
+    ctx.textAlign = 'left';
+    ctx.font = 'bold ' + (isHighRes?13:9.5) + 'px Arial, sans-serif';
+    ctx.fillText(label, padL + 4, y - 4);
+  }
+  drawTarget(tHar, '#d97706', 'Target ' + fmtNum(tHar,0) + ' m');
+  drawTarget(tMan, '#059669', 'Manajer ' + fmtNum(tMan,0) + ' m');
+
+  // Legend bottom
+  if(isHighRes){
+    ctx.textAlign = 'left';
+    ctx.font = '12px Arial, sans-serif';
+    ctx.fillStyle = '#059669'; ctx.fillRect(padL, H-22, 12, 12); ctx.fillStyle='#334155'; ctx.fillText('>= Target Manajer', padL+18, H-12);
+    ctx.fillStyle = '#2563eb'; ctx.fillRect(padL+160, H-22, 12, 12); ctx.fillStyle='#334155'; ctx.fillText('>= Target Harian', padL+178, H-12);
+    ctx.fillStyle = '#f59e0b'; ctx.fillRect(padL+310, H-22, 12, 12); ctx.fillStyle='#334155'; ctx.fillText('Di Bawah Target', padL+328, H-12);
+  }
+}
+
+// ===== RENDER ENGINE =====
+function render(){
+  try{
+    updateHeaderBadges();
+    document.querySelectorAll('.bnav-btn').forEach(b=>{
+      b.classList.toggle('active', b.dataset.tab === UI.tab);
+    });
+    const main = document.getElementById('appMain');
+    if(UI.tab === 'briefing') main.innerHTML = renderBriefing();
+    else if(UI.tab === 'kip') main.innerHTML = renderKip();
+    else if(UI.tab === 'dapur') main.innerHTML = renderDapur();
+    else if(UI.tab === 'warna') main.innerHTML = renderWarna();
+    else if(UI.tab === 'ide') main.innerHTML = renderIde();
+
+    if(UI.tab === 'briefing'){
+      const cv = document.getElementById('briefChart');
+      if(cv) drawAchievementChart(cv, getPeriodDates(), false);
+    }
+  }catch(err){
+    document.getElementById('appMain').innerHTML = '<div class="card alert-danger"><b>Terjadi kesalahan tampilan:</b> ' + esc(err.message) + '<br><button class="btn btn-dark btn-sm" style="margin-top:8px" onclick="location.reload()">Muat Ulang</button></div>';
+  }
+}
+
+// ----- TAB 1: BRIEFING -----
+function renderBriefing(){
+  const t0 = todayISO();
+  const t1 = offsetISO(-1);
+  const st0 = getDayStats(t0);
+  const st1 = getDayStats(t1);
+  const tHar = Number(STATE.settings.targetHarian)||9000;
+  const tMan = Number(STATE.settings.targetManajer)||10000;
+  const pct1 = Math.min(100, Math.round((st1.meter / tHar)*100));
+  const pct0 = Math.min(100, Math.round((st0.meter / tHar)*100));
+
+  const dates = getPeriodDates();
+  const periodStats = dates.map(d => getDayStats(d));
+  const totalM = periodStats.reduce((a,s)=>a+s.meter,0);
+  const totalKg = periodStats.reduce((a,s)=>a+s.kg,0);
+  const activeDays = periodStats.filter(s=>s.meter>0).length;
+  const avgM = activeDays ? Math.round(totalM/activeDays) : 0;
+
+  // Troubles list in period
+  const troubleLogs = [];
+  periodStats.slice().reverse().forEach(s=>{
+    if(s.troubles.length){
+      s.troubles.forEach(tr => troubleLogs.push({date:s.iso, text:tr, meter:s.meter}));
+    }
+  });
+
+  const notes = STATE.briefingNotes.slice().sort((a,b)=>(a.done===b.done?0:(a.done?1:-1)));
+  const s2 = STATE.shift2Jobs.filter(j => j.date === t0 || j.status !== 'Selesai');
+
+  let html = '';
+
+  // Hero Card: Kemarin & Hari Ini
+  html += `<div class="card card-dark">
+    <div class="flex-between" style="margin-bottom:8px">
+      <div>
+        <div style="font-size:11px;color:#fbbf24;font-weight:800;letter-spacing:.5px">EVALUASI BRIEFING JAM 08.00</div>
+        <div style="font-size:17px;font-weight:900;margin-top:2px">${fmtDateID(t0)}</div>
+      </div>
+      <button class="btn btn-sm" style="background:rgba(255,255,255,.14);color:#fff" onclick="openRecapModal('${t1}')">✏️ Input Rekap Admin</button>
+    </div>
+    <div class="grid-2" style="margin-top:10px">
+      <div style="background:rgba(255,255,255,.08);padding:10px;border-radius:11px;cursor:pointer" onclick="openRecapModal('${t1}')">
+        <div style="font-size:11px;color:#cbd5e1;font-weight:700">KEMARIN (${fmtShortDate(t1)})</div>
+        <div style="font-size:20px;font-weight:900;color:${st1.meter>=tHar?'#34d399':'#fbbf24'};margin-top:2px">${fmtNum(st1.meter,0)} m</div>
+        <div style="font-size:11px;color:#cbd5e1">${fmtNum(st1.kg,0)} kg • ${esc(st1.source)}</div>
+        <div class="prog-wrap"><div class="prog-fill" style="width:${pct1}%;background:${st1.meter>=tHar?'#10b981':'#f59e0b'}"></div></div>
+        <div style="font-size:10.5px;color:#94a3b8">${pct1}% dari Target ${fmtNum(tHar,0)} m</div>
+      </div>
+      <div style="background:rgba(255,255,255,.08);padding:10px;border-radius:11px;cursor:pointer" onclick="openRecapModal('${t0}')">
+        <div style="font-size:11px;color:#cbd5e1;font-weight:700">HARI INI (${fmtShortDate(t0)})</div>
+        <div style="font-size:20px;font-weight:900;color:${st0.meter>=tHar?'#34d399':'#60a5fa'};margin-top:2px">${fmtNum(st0.meter,0)} m</div>
+        <div style="font-size:11px;color:#cbd5e1">${fmtNum(st0.kg,0)} kg • ${st0.kipCount} KIP kirim</div>
+        <div class="prog-wrap"><div class="prog-fill" style="width:${pct0}%;background:${st0.meter>=tHar?'#10b981':'#3b82f6'}"></div></div>
+        <div style="font-size:10.5px;color:#94a3b8">Target Manajer: ${fmtNum(tMan,0)} m</div>
+      </div>
+    </div>
+  </div>`;
+
+  // Grafik Pencapaian & Export PDF
+  html += `<div class="card">
+    <div class="card-title">
+      <span>📊 Grafik Pencapaian & Laporan</span>
+      <button class="btn btn-primary btn-xs" onclick="exportChartPDF()">📄 PDF Grafik</button>
+    </div>
+    <div class="subtabs">
+      ${[
+        ['today','Hari Ini'],
+        ['yesterday','Kemarin'],
+        ['7d','7 Hari'],
+        ['thisMonth','Bulan Ini'],
+        ['lastMonth','Bulan Lalu'],
+        ['custom','Pilih Bulan']
+      ].map(([k,l])=>`<button class="subtab ${UI.chartPeriod===k?'active':''}" onclick="setChartPeriod('${k}')">${l}</button>`).join('')}
+    </div>
+    ${UI.chartPeriod==='custom' ? `<div class="field"><input type="month" value="${esc(UI.chartMonth)}" onchange="UI.chartMonth=this.value;render()"></div>` : ''}
+    <canvas id="briefChart" class="chart-canvas"></canvas>
+    <div class="grid-3" style="margin-top:10px;text-align:center">
+      <div style="background:#f8fafc;padding:7px;border-radius:9px;border:1px solid var(--border)">
+        <div class="muted" style="font-size:10.5px">Total Meter</div>
+        <div class="bold" style="font-size:14px">${fmtNum(totalM,0)} m</div>
+      </div>
+      <div style="background:#f8fafc;padding:7px;border-radius:9px;border:1px solid var(--border)">
+        <div class="muted" style="font-size:10.5px">Rata-rata/Hari</div>
+        <div class="bold" style="font-size:14px">${fmtNum(avgM,0)} m</div>
+      </div>
+      <div style="background:#f8fafc;padding:7px;border-radius:9px;border:1px solid var(--border)">
+        <div class="muted" style="font-size:10.5px">Total Obat</div>
+        <div class="bold" style="font-size:14px">${fmtNum(totalKg,0)} kg</div>
+      </div>
+    </div>
+  </div>`;
+
+  // Papan Poin Briefing Pagi
+  html += `<div class="card">
+    <div class="card-title">
+      <span>📣 Papan Bahan Briefing (08.00)</span>
+      <button class="btn btn-dark btn-xs" onclick="openBriefingNoteModal()">+ Poin</button>
+    </div>
+    ${notes.length ? notes.map(n=>`
+      <div class="check-item">
+        <input type="checkbox" ${n.done?'checked':''} onchange="toggleBriefingNote('${n.id}')">
+        <div style="flex:1">
+          <div class="flex-between">
+            <span class="badge ${n.cat==='Arahan Atasan'?'b-red':(n.cat==='Evaluasi Kemarin'?'b-amber':'b-blue')}">${esc(n.cat)}</span>
+            <button class="btn btn-xs muted" onclick="deleteBriefingNote('${n.id}')">🗑️</button>
+          </div>
+          <div style="margin-top:4px" class="${n.done?'done-text':''}">${esc(n.text)}</div>
+        </div>
+      </div>
+    `).join('') : '<div class="empty-box">Belum ada poin briefing. Titip bahan briefing hari ini untuk dibacakan besok jam 08.00.</div>'}
+  </div>`;
+
+  // Job List Shift 2
+  html += `<div class="card">
+    <div class="card-title">
+      <span>🌙 Job List Shift 2 (Siang)</span>
+      <button class="btn btn-dark btn-xs" onclick="openShift2Modal()">+ Tugas Shift 2</button>
+    </div>
+    <div class="muted" style="margin-bottom:8px">Fokus 2 orang Shift 2: Bikin Sol/Cairan, Filtering, atau Matching Hitam (pantau jika ketarik bantu Coating).</div>
+    ${s2.length ? s2.map(j=>`
+      <div class="item-row">
+        <div class="flex-between">
+          <span class="badge b-purple">${esc(j.type)}</span>
+          <span class="badge ${j.status==='Selesai'?'b-green':(j.status==='Ketarik Coating'?'b-amber':'b-gray')}">${esc(j.status)}</span>
+        </div>
+        <div class="bold ${j.status==='Selesai'?'done-text':''}" style="margin-top:5px">${esc(j.text)}</div>
+        ${j.note ? `<div class="muted" style="margin-top:3px">Catatan: ${esc(j.note)}</div>` : ''}
+        <div class="flex-wrap" style="margin-top:8px">
+          <button class="btn btn-soft-green btn-xs" onclick="setShift2Status('${j.id}','Selesai')">✓ Selesai</button>
+          <button class="btn btn-soft-amber btn-xs" onclick="setShift2Status('${j.id}','Ketarik Coating')">⚠️ Ketarik Coating</button>
+          <button class="btn btn-soft btn-xs" onclick="setShift2Status('${j.id}','Belum')">↺ Belum</button>
+          <button class="btn btn-soft-red btn-xs" onclick="deleteShift2('${j.id}')">Hapus</button>
+        </div>
+      </div>
+    `).join('') : '<div class="empty-box">Belum ada pembagian tugas untuk Shift 2 hari ini.</div>'}
+  </div>`;
+
+  // Rekap Lost Time / Trouble & Faktor Lancar
+  html += `<div class="card">
+    <div class="card-title">
+      <span>⏱️ Rekap Lost Time & Catatan Lapangan</span>
+      <button class="btn btn-soft btn-xs" onclick="openRecapModal('${t0}')">+ Catat Hari Ini</button>
+    </div>
+    ${troubleLogs.length ? troubleLogs.slice(0,8).map(tr=>`
+      <div class="item-row" style="padding:9px 11px">
+        <div class="flex-between">
+          <span class="bold small">${fmtDateID(tr.date)}</span>
+          <span class="badge ${tr.meter>=tHar?'b-green':'b-amber'}">${fmtNum(tr.meter,0)} m</span>
+        </div>
+        <div class="small" style="margin-top:4px;color:#334155">${esc(tr.text)}</div>
+      </div>
+    `).join('') : '<div class="empty-box">Belum ada catatan trouble/lost time pada periode ini.</div>'}
+  </div>`;
+
+  return html;
+}
+
+// ----- TAB 2: ORDER KIP -----
+function renderKip(){
+  const listAll = STATE.kips.filter(k => !UI.kipDate || k.date === UI.kipDate);
+  const counts = {
+    ALL: listAll.length,
+    'Antri/Turun': listAll.filter(k=>k.status==='Antri/Turun').length,
+    'Coloring': listAll.filter(k=>k.status==='Coloring').length,
+    'Tunggu ACC': listAll.filter(k=>k.status==='Tunggu ACC').length,
+    'Filtering': listAll.filter(k=>k.status==='Filtering').length,
+    'Kendala': listAll.filter(k=>!!k.trouble && k.status!=='Kirim Coating').length,
+    'Kirim Coating': listAll.filter(k=>k.status==='Kirim Coating').length
+  };
+  const filtered = listAll.filter(k => {
+    if(UI.kipFilter === 'ALL') return true;
+    if(UI.kipFilter === 'Kendala') return !!k.trouble && k.status!=='Kirim Coating';
+    return k.status === UI.kipFilter;
+  });
+
+  const statusOrder = ['Antri/Turun','Coloring','Tunggu ACC','Filtering','Kirim Coating'];
+  const nextLabel = {
+    'Antri/Turun':'▶ Mulai Coloring',
+    'Coloring':'⏳ Minta ACC',
+    'Tunggu ACC':'✓ ACC & Filtering',
+    'Filtering':'🚚 Kirim ke Coating'
+  };
+
+  let html = `<div class="card">
+    <div class="flex-between" style="margin-bottom:10px">
+      <div>
+        <div class="bold" style="font-size:15px">Kontrol Order KIP & Coloring</div>
+        <div class="muted">Input cepat 15 detik, update progres 1 ketuk</div>
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="openKipModal()">+ Order KIP</button>
+    </div>
+    <div class="flex-row" style="margin-bottom:10px">
+      <input type="date" value="${esc(UI.kipDate)}" onchange="UI.kipDate=this.value;render()" style="flex:1">
+      <button class="btn btn-soft btn-sm" onclick="UI.kipDate=todayISO();render()">Hari Ini</button>
+      <button class="btn btn-soft btn-sm" onclick="UI.kipDate='';render()">Semua</button>
+    </div>
+    <div class="grid-3">
+      <div class="stat-box ${UI.kipFilter==='Antri/Turun'?'active':''}" onclick="setKipFilter('Antri/Turun')">
+        <div class="stat-num" style="color:#475569">${counts['Antri/Turun']}</div>
+        <div class="stat-lbl">Turun Order</div>
+      </div>
+      <div class="stat-box ${UI.kipFilter==='Coloring'?'active':''}" onclick="setKipFilter('Coloring')">
+        <div class="stat-num" style="color:#2563eb">${counts['Coloring']}</div>
+        <div class="stat-lbl">Coloring</div>
+      </div>
+      <div class="stat-box ${UI.kipFilter==='Tunggu ACC'?'active':''}" onclick="setKipFilter('Tunggu ACC')">
+        <div class="stat-num" style="color:#7c3aed">${counts['Tunggu ACC']}</div>
+        <div class="stat-lbl">Tunggu ACC</div>
+      </div>
+      <div class="stat-box ${UI.kipFilter==='Filtering'?'active':''}" onclick="setKipFilter('Filtering')">
+        <div class="stat-num" style="color:#d97706">${counts['Filtering']}</div>
+        <div class="stat-lbl">Filtering</div>
+      </div>
+      <div class="stat-box ${UI.kipFilter==='Kendala'?'active':''}" onclick="setKipFilter('Kendala')">
+        <div class="stat-num" style="color:#dc2626">${counts['Kendala']}</div>
+        <div class="stat-lbl">Tunggu Tong/Kendala</div>
+      </div>
+      <div class="stat-box ${UI.kipFilter==='Kirim Coating'?'active':''}" onclick="setKipFilter('Kirim Coating')">
+        <div class="stat-num" style="color:#059669">${counts['Kirim Coating']}</div>
+        <div class="stat-lbl">Kirim Coating</div>
+      </div>
+    </div>
+    ${UI.kipFilter!=='ALL' ? `<div style="margin-top:8px"><button class="btn btn-soft btn-xs" onclick="setKipFilter('ALL')">Tampilkan Semua (${counts.ALL})</button></div>` : ''}
+  </div>`;
+
+  if(!filtered.length){
+    html += `<div class="empty-box">Belum ada Order KIP untuk filter/tanggal ini.<br><button class="btn btn-primary btn-sm" style="margin-top:10px" onclick="openKipModal()">+ Input Order KIP Pertama</button></div>`;
+    return html;
+  }
+
+  filtered.forEach(k => {
+    const bCls = k.status==='Kirim Coating'?'b-green':(k.status==='Filtering'?'b-amber':(k.status==='Tunggu ACC'?'b-purple':(k.status==='Coloring'?'b-blue':'b-gray')));
+    const matchedFolders = findMatchingFolders(k.desain, k.warna, [k.skinSourceName, k.baseSourceName]);
+    const t = k.times || {};
+    html += `<div class="card" style="border-left:4px solid ${k.trouble && k.status!=='Kirim Coating' ? '#dc2626' : (k.status==='Kirim Coating'?'#059669':'#2563eb')}">
+      <div class="flex-between">
+        <div>
+          <span class="bold" style="font-size:15px">${esc(k.desain)} — ${esc(k.warna)}</span>
+          <div class="muted">${esc(k.noKip)} • ${fmtDateID(k.date)} • <b>${fmtNum(k.meter,0)} m</b></div>
+        </div>
+        <span class="badge ${bCls}">${esc(k.status)}</span>
+      </div>
+      <div class="flex-wrap" style="margin-top:7px">
+        <span class="badge b-gray">Skin: ${fmtNum(k.skinKg,0)} kg (${esc(k.skinSourceName||'-')})</span>
+        <span class="badge b-gray">Base: ${fmtNum(k.baseKg,0)} kg (${esc(k.baseSourceName||'-')})</span>
+        ${k.accBy ? `<span class="badge b-green">ACC: ${esc(k.accBy)}</span>` : ''}
+        ${k.trouble ? `<span class="badge b-red">⚠️ ${esc(k.trouble)}</span>` : ''}
+      </div>
+      ${matchedFolders.length ? `<div class="alert alert-warn" style="padding:7px 10px;margin:8px 0 4px">
+        <b>📘 Ada ${matchedFolders.length} Catatan di Buku Warna!</b>
+        <button class="btn btn-soft-amber btn-xs" style="margin-left:6px" onclick="openFolderDirect('${matchedFolders[0].id}')">Lihat Catatan</button>
+      </div>` : ''}
+      ${k.note ? `<div class="small" style="margin-top:6px;color:#334155">📝 ${esc(k.note)}</div>` : ''}
+      <div class="time-strip">
+        ${t.turun?`<span class="time-chip">Turun <b>${esc(t.turun)}</b></span>`:''}
+        ${t.coloring?`<span class="time-chip">Coloring <b>${esc(t.coloring)}</b></span>`:''}
+        ${t.acc?`<span class="time-chip">ACC <b>${esc(t.acc)}</b></span>`:''}
+        ${t.filtering?`<span class="time-chip">Filter <b>${esc(t.filtering)}</b></span>`:''}
+        ${t.kirim?`<span class="time-chip">Kirim <b>${esc(t.kirim)}</b></span>`:''}
+      </div>
+      <div class="flex-wrap" style="margin-top:10px">
+        ${nextLabel[k.status] ? `<button class="btn btn-primary btn-xs" onclick="advanceKip('${k.id}')">${nextLabel[k.status]}</button>` : ''}
+        ${k.status!=='Kirim Coating' ? `<button class="btn btn-soft-red btn-xs" onclick="openKipTroubleModal('${k.id}')">⚠️ Kendala / Tong</button>` : ''}
+        <button class="btn btn-soft btn-xs" onclick="openKipModal('${k.id}')">✏️ Edit</button>
+        <button class="btn btn-soft-amber btn-xs" onclick="openQuickColorNoteFromKip('${k.id}')">📘 Catat Warna/Printing</button>
+        <button class="btn btn-xs muted" onclick="deleteKip('${k.id}')">🗑️</button>
+      </div>
+    </div>`;
+  });
+
+  return html;
+}
+
+// ----- TAB 3: DAPUR & DO -----
+function renderDapur(){
+  let html = `<div class="subtabs">
+    <button class="subtab ${UI.dapurSub==='stok'?'active':''}" onclick="UI.dapurSub='stok';render()">🛢️ Uncolor & Lem</button>
+    <button class="subtab ${UI.dapurSub==='sisa'?'active':''}" onclick="UI.dapurSub='sisa';render()">♻️ Obat Sisa (${STATE.sisaStocks.length})</button>
+    <button class="subtab ${UI.dapurSub==='do'?'active':''}" onclick="UI.dapurSub='do';render()">📦 Ceklist DO Pagi</button>
+    <button class="subtab ${UI.dapurSub==='formula'?'active':''}" onclick="UI.dapurSub='formula';render()">🧮 Formula PHR & %</button>
+  </div>`;
+
+  if(UI.dapurSub === 'stok') html += renderDapurStok();
+  else if(UI.dapurSub === 'sisa') html += renderDapurSisa();
+  else if(UI.dapurSub === 'do') html += renderDapurDO();
+  else html += renderDapurFormula();
+
+  return html;
+}
+
+function renderDapurStok(){
+  const uncs = STATE.stocks.filter(s=>s.category==='Uncolor');
+  const lems = STATE.stocks.filter(s=>s.category==='Lem');
+  const renderCard = (s) => {
+    const kg = Number(s.kg)||0;
+    const min = Number(s.minKg)||100;
+    const stBadge = kg <= 0 ? '<span class="badge b-red">KOSONG</span>' : (kg <= min ? '<span class="badge b-amber">MENIPIS</span>' : '<span class="badge b-green">AMAN</span>');
+    const fld = STATE.folders.find(f => f.title.toLowerCase() === s.name.toLowerCase());
+    const pinCount = fld ? (fld.entries||[]).filter(e=>e.pinned).length : 0;
+    return `<div class="item-row">
+      <div class="flex-between">
+        <div>
+          <span class="bold" style="font-size:14.5px">${esc(s.name)}</span>
+          <span class="badge b-gray" style="margin-left:5px">${esc(s.layer||s.category)}</span>
+        </div>
+        ${stBadge}
+      </div>
+      <div class="flex-between" style="margin-top:6px">
+        <div>
+          <span style="font-size:19px;font-weight:900;color:var(--navy)">${fmtNum(kg,0)} kg</span>
+          <span class="muted"> / min ${fmtNum(min,0)} kg</span>
+        </div>
+        ${s.planKg>0 ? `<span class="badge b-blue">Rencana: +${fmtNum(s.planKg,0)} kg</span>` : ''}
+      </div>
+      ${s.note ? `<div class="muted" style="margin-top:4px">${esc(s.note)}</div>` : ''}
+      <div class="flex-wrap" style="margin-top:9px">
+        <button class="btn btn-soft-green btn-xs" onclick="openStockAdjustModal('${s.id}','add')">+ Produksi / Tambah</button>
+        ${s.category==='Lem' ? `<button class="btn btn-soft-blue btn-xs" onclick="openLemDispatchModal('${s.id}')">🚚 Kirim Tong Coating</button>` : `<button class="btn btn-soft btn-xs" onclick="openStockAdjustModal('${s.id}','set')">✏️ Koreksi / Rencana</button>`}
+        <button class="btn btn-soft-amber btn-xs" onclick="openOrCreateFolder('${esc(s.category)}','${esc(s.name)}')">📘 Catatan ${pinCount?`(${pinCount}!)`:''}</button>
+      </div>
+    </div>`;
+  };
+
+  let html = `<div class="card">
+    <div class="card-title">
+      <span>Stok Uncolor / Sol</span>
+      <button class="btn btn-primary btn-xs" onclick="openNewStockModal('Uncolor')">+ Jenis Uncolor</button>
+    </div>
+    ${uncs.map(renderCard).join('')}
+  </div>`;
+
+  html += `<div class="card">
+    <div class="card-title">
+      <span>Stok Lem & Pengiriman Coating</span>
+      <button class="btn btn-primary btn-xs" onclick="openNewStockModal('Lem')">+ Jenis Lem</button>
+    </div>
+    ${lems.map(renderCard).join('')}
+    ${STATE.lemDispatches.length ? `<div style="margin-top:10px;border-top:1px solid var(--border);padding-top:9px">
+      <div class="section-label">Riwayat Kirim Tong Lem Terakhir</div>
+      ${STATE.lemDispatches.slice(0,5).map(d=>`<div class="small" style="padding:3px 0;border-bottom:1px dashed #e2e8f0"><b>${esc(d.stockName)}</b>: ${fmtNum(d.kg,0)} kg (${fmtShortDate(d.date)} ${esc(d.time)}) ${d.note?'— '+esc(d.note):''}</div>`).join('')}
+    </div>` : ''}
+  </div>`;
+  return html;
+}
+
+function renderDapurSisa(){
+  let html = `<div class="card">
+    <div class="card-title">
+      <span>♻️ Stok Obat Sisa Coating</span>
+      <button class="btn btn-primary btn-xs" onclick="openSisaModal()">+ Catat Obat Sisa</button>
+    </div>
+    <div class="muted" style="margin-bottom:10px">Obat sisa ini otomatis muncul sebagai rekomendasi saat Anda input Order KIP (khususnya warna Hitam atau warna searah) agar terpakai duluan.</div>
+    ${STATE.sisaStocks.length ? STATE.sisaStocks.map(s=>`
+      <div class="item-row">
+        <div class="flex-between">
+          <div>
+            <span class="bold">${esc(s.warna)}</span>
+            <span class="badge b-purple" style="margin-left:5px">${esc(s.layer)}</span>
+          </div>
+          <span class="bold" style="font-size:16px;color:var(--green)">${fmtNum(s.kg,0)} kg</span>
+        </div>
+        <div class="muted" style="margin-top:3px">Formula asal: ${esc(s.formula||'-')} • Lokasi: ${esc(s.lokasi||'-')} • ${fmtDateID(s.date)}</div>
+        ${s.note ? `<div class="small" style="margin-top:4px">${esc(s.note)}</div>` : ''}
+        <div class="flex-wrap" style="margin-top:8px">
+          <button class="btn btn-soft-blue btn-xs" onclick="useSisaManual('${s.id}')">Pakai Sebagian</button>
+          <button class="btn btn-soft btn-xs" onclick="openSisaModal('${s.id}')">✏️ Edit</button>
+          <button class="btn btn-soft-red btn-xs" onclick="deleteSisa('${s.id}')">Habis / Hapus</button>
+        </div>
+      </div>
+    `).join('') : '<div class="empty-box">Belum ada data obat sisa Coating.</div>'}
+  </div>`;
+  return html;
+}
+
+function renderDapurDO(){
+  const needDO = STATE.doItems.filter(i=>i.status==='Wajib DO' || i.status==='Menipis');
+  const renderGroup = (type) => {
+    const items = STATE.doItems.filter(i=>i.type===type);
+    return `<div class="card">
+      <div class="card-title">
+        <span>Bahan Baku ${type}</span>
+        <button class="btn btn-soft btn-xs" onclick="openNewDOModal('${type}')">+ Tambah ${type}</button>
+      </div>
+      ${items.map(it=>{
+        const bCls = it.status==='Wajib DO'?'b-red':(it.status==='Menipis'?'b-amber':'b-green');
+        return `<div class="item-row" style="padding:9px 11px">
+          <div class="flex-between">
+            <div class="bold">${esc(it.name)}</div>
+            <button class="badge ${bCls}" style="padding:5px 10px;cursor:pointer" onclick="cycleDOStatus('${it.id}')">${esc(it.status)} ↻</button>
+          </div>
+          <div class="flex-row" style="margin-top:6px">
+            <input type="text" placeholder="Catatan kebutuhan DO (mis: butuh 2 drum / 10 sak)..." value="${esc(it.qtyNote||'')}" onchange="updateDONote('${it.id}', this.value)" style="padding:6px 9px;font-size:12.5px">
+            <button class="btn btn-xs muted" onclick="deleteDOItem('${it.id}')">🗑️</button>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>`;
+  };
+
+  return `<div class="card" style="background:#fffbeb;border-color:#fde68a">
+    <div class="flex-between">
+      <div>
+        <div class="bold" style="color:#92400e">Ceklist DO Pagi (${needDO.length} Perlu Perhatian)</div>
+        <div class="small" style="color:#78350f">Ketuk badge status untuk ganti cepat: Aman → Menipis → Wajib DO.</div>
+      </div>
+    </div>
+    <div class="flex-wrap" style="margin-top:9px">
+      <button class="btn btn-green btn-xs" onclick="copyDOWhatsApp()">📲 Salin Daftar DO (WA)</button>
+      <button class="btn btn-primary btn-xs" onclick="exportDOPDF()">📄 PDF Daftar DO</button>
+      <button class="btn btn-soft btn-xs" onclick="resetAllDOAman()">✓ Reset Semua Aman</button>
+    </div>
+  </div>` + renderGroup('Serbuk') + renderGroup('Cairan');
+}
+
+function computeFormulaRows(f){
+  const items = f.items || [];
+  let sumVal = items.reduce((a,it)=>a+(Number(it.val)||0), 0);
+  if(sumVal <= 0) sumVal = 1;
+  // Find resin reference for PHR calculation
+  let resinItem = items.find(it=>it.isResin) || items.find(it=>(it.name||'').toLowerCase().includes('resin')) || items[0];
+  let resinVal = resinItem ? (Number(resinItem.val)||0) : 0;
+  if(resinVal <= 0) resinVal = 100;
+
+  // Determine targetTotalKg based on calcMode
+  let targetTotalKg = Number(UI.calcTargetKg) || 0;
+  const totalPHR = items.reduce((a,it)=> a + ((Number(it.val)||0) / resinVal * 100), 0);
+
+  if(UI.calcMode === 'RESIN'){
+    const bagKg = Number(STATE.settings.resinBagKg) || 25;
+    const resinKg = UI.calcResinInputType === 'SAK' ? (Number(UI.calcResinBags)||0) * bagKg : (Number(UI.calcResinKg)||0);
+    targetTotalKg = resinKg * (totalPHR / 100);
+  }
+
+  const rows = items.map(it => {
+    const v = Number(it.val) || 0;
+    const pct = (v / sumVal) * 100;
+    const phr = (v / resinVal) * 100;
+    const kg = targetTotalKg * (v / sumVal);
+    const gr = kg * 1000;
+    return {name: it.name, isResin: !!it.isResin, rawVal: v, phr, pct, kg, gr};
+  });
+
+  return {rows, totalPHR, targetTotalKg, resinName: resinItem ? resinItem.name : 'Resin'};
+}
+
+function renderDapurFormula(){
+  if(!STATE.formulas.length){
+    return `<div class="card"><div class="empty-box">Belum ada resep formula.<br><button class="btn btn-primary btn-sm" style="margin-top:10px" onclick="openFormulaModal()">+ Tambah Formula PHR / %</button></div></div>`;
+  }
+  let f = STATE.formulas.find(x=>x.id === UI.calcFormulaId) || STATE.formulas[0];
+  UI.calcFormulaId = f.id;
+  const calc = computeFormulaRows(f);
+  const bagKg = Number(STATE.settings.resinBagKg) || 25;
+
+  let html = `<div class="card">
+    <div class="card-title">
+      <span>🧮 Buku Formula & Kalkulator PHR / %</span>
+      <button class="btn btn-primary btn-xs" onclick="openFormulaModal()">+ Formula Baru</button>
+    </div>
+    <div class="field">
+      <label>Pilih Resep Uncolor / Lem</label>
+      <div class="flex-row">
+        <select onchange="UI.calcFormulaId=this.value;render()" style="flex:1">
+          ${STATE.formulas.map(x=>`<option value="${x.id}" ${x.id===f.id?'selected':''}>${esc(x.name)} (${esc(x.mode)})</option>`).join('')}
+        </select>
+        <button class="btn btn-soft btn-sm" onclick="openFormulaModal('${f.id}')">✏️</button>
+        <button class="btn btn-soft-red btn-sm" onclick="deleteFormula('${f.id}')">🗑️</button>
+      </div>
+    </div>
+    ${f.note ? `<div class="muted" style="margin-bottom:10px">ℹ️ ${esc(f.note)}</div>` : ''}
+
+    <div class="grid-2" style="margin-bottom:10px">
+      <button class="btn ${UI.calcMode==='TOTAL'?'btn-dark':'btn-soft'} btn-sm" onclick="UI.calcMode='TOTAL';render()">Mode 1: Target Total (kg)</button>
+      <button class="btn ${UI.calcMode==='RESIN'?'btn-dark':'btn-soft'} btn-sm" onclick="UI.calcMode='RESIN';render()">Mode 2: Target Resin (Sak/kg)</button>
+    </div>`;
+
+  if(UI.calcMode === 'TOTAL'){
+    html += `<div class="field">
+      <label>Mau Bikin Obat Berapa Kg?</label>
+      <input type="number" step="any" value="${UI.calcTargetKg}" oninput="UI.calcTargetKg=Number(this.value)||0;updateFormulaTableOnly()">
+      <div class="flex-wrap" style="margin-top:6px">
+        ${[200,400,500,700,1000,1400].map(q=>`<button class="btn btn-soft btn-xs" onclick="UI.calcTargetKg=${q};render()">${q} kg</button>`).join('')}
+      </div>
+    </div>`;
+  } else {
+    html += `<div class="grid-2">
+      <div class="field">
+        <label>Satuan Input Resin (${esc(calc.resinName)})</label>
+        <select onchange="UI.calcResinInputType=this.value;render()">
+          <option value="SAK" ${UI.calcResinInputType==='SAK'?'selected':''}>Jumlah Sak (${bagKg} kg/sak)</option>
+          <option value="KG" ${UI.calcResinInputType==='KG'?'selected':''}>Berat Resin (kg)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>${UI.calcResinInputType==='SAK'?'Berapa Sak Resin?':'Berapa Kg Resin?'}</label>
+        ${UI.calcResinInputType==='SAK'
+          ? `<input type="number" step="any" value="${UI.calcResinBags}" oninput="UI.calcResinBags=Number(this.value)||0;updateFormulaTableOnly()">`
+          : `<input type="number" step="any" value="${UI.calcResinKg}" oninput="UI.calcResinKg=Number(this.value)||0;updateFormulaTableOnly()">`
+        }
+      </div>
+    </div>`;
+  }
+
+  html += `<div id="formulaCalcOutput">${renderFormulaTableHtml(calc)}</div>
+    <div class="flex-wrap" style="margin-top:10px">
+      <button class="btn btn-green btn-sm" onclick="copyFormulaWA()">📲 Salin Takaran WA</button>
+      <button class="btn btn-primary btn-sm" onclick="exportFormulaPDF()">📄 PDF Takaran Batch</button>
+    </div>
+  </div>`;
+  return html;
+}
+
+function renderFormulaTableHtml(calc){
+  return `<div class="alert alert-ok" style="margin:8px 0">
+    <b>Estimasi Total Obat Jadi: ${fmtNum(calc.targetTotalKg, 2)} kg</b> • Total PHR: <b>${fmtNum(calc.totalPHR, 2)}</b>
+  </div>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Bahan</th><th class="num">PHR</th><th class="num">%</th><th class="num">Kg</th><th class="num">Gram</th></tr></thead>
+      <tbody>
+        ${calc.rows.map(r=>`<tr>
+          <td><b>${esc(r.name)}</b>${r.isResin?' <span class="badge b-blue" style="font-size:9px">RESIN</span>':''}</td>
+          <td class="num">${fmtNum(r.phr,2)}</td>
+          <td class="num">${fmtNum(r.pct,2)}%</td>
+          <td class="num"><b>${fmtNum(r.kg,2)}</b></td>
+          <td class="num muted">${fmtNum(r.gr,0)}</td>
+        </tr>`).join('')}
+        <tr style="background:#f8fafc;font-weight:800">
+          <td>TOTAL</td>
+          <td class="num">${fmtNum(calc.totalPHR,2)}</td>
+          <td class="num">100%</td>
+          <td class="num">${fmtNum(calc.targetTotalKg,2)}</td>
+          <td class="num">${fmtNum(calc.targetTotalKg*1000,0)}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>`;
+}
+
+// ----- TAB 4: BUKU WARNA & FOLDER CATATAN -----
+function renderWarna(){
+  if(UI.openFolderId){
+    const f = STATE.folders.find(x=>x.id === UI.openFolderId);
+    if(f) return renderFolderDetail(f);
+    UI.openFolderId = null;
+  }
+
+  const q = (UI.warnaSearch||'').trim().toLowerCase();
+  const list = STATE.folders.filter(f => {
+    if(UI.warnaCat !== 'ALL' && f.category !== UI.warnaCat) return false;
+    if(q){
+      const hay = (f.title + ' ' + (f.subtitle||'') + ' ' + (f.entries||[]).map(e=>e.issue+' '+e.printingAdjust+' '+e.solution).join(' ')).toLowerCase();
+      if(!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  let html = `<div class="card">
+    <div class="flex-between" style="margin-bottom:10px">
+      <div>
+        <div class="bold" style="font-size:15px">📘 Buku Warna & Memori Batch</div>
+        <div class="muted">Rekam kendala, ACC, dan penambahan di Printing untuk next batch</div>
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="openNewFolderModal()">+ Folder</button>
+    </div>
+    <div class="subtabs">
+      ${[['ALL','Semua'],['Warna','Warna & Desain'],['Uncolor','Uncolor / Sol'],['Lem','Lem']].map(([k,l])=>
+        `<button class="subtab ${UI.warnaCat===k?'active':''}" onclick="UI.warnaCat='${k}';render()">${l}</button>`
+      ).join('')}
+    </div>
+    <input type="text" placeholder="Cari warna, desain, pigmen, atau catatan printing..." value="${esc(UI.warnaSearch)}" oninput="UI.warnaSearch=this.value;render()">
+  </div>`;
+
+  if(!list.length){
+    html += `<div class="empty-box">Belum ada folder catatan.<br><button class="btn btn-primary btn-sm" style="margin-top:10px" onclick="openNewFolderModal()">+ Buat Folder Warna / Obat</button></div>`;
+    return html;
+  }
+
+  list.forEach(f => {
+    const entries = (f.entries||[]).slice().sort((a,b)=>(b.date+' '+b.time).localeCompare(a.date+' '+a.time));
+    const pinned = entries.filter(e=>e.pinned);
+    const latest = entries[0];
+    html += `<div class="card" style="cursor:pointer" onclick="UI.openFolderId='${f.id}';render()">
+      <div class="flex-between">
+        <div>
+          <span class="badge ${f.category==='Warna'?'b-purple':(f.category==='Uncolor'?'b-blue':'b-green')}">${esc(f.category)}</span>
+          <span class="bold" style="font-size:15px;margin-left:6px">${esc(f.title)}</span>
+        </div>
+        ${pinned.length ? `<span class="badge b-red">⚠️ ${pinned.length} Perhatian</span>` : `<span class="badge b-gray">${entries.length} log</span>`}
+      </div>
+      ${latest ? `<div class="small" style="margin-top:7px;color:#334155">
+        <div class="muted">Terakhir update: ${fmtDateID(latest.date)} ${esc(latest.time)} ${latest.accBy?'• ACC: '+esc(latest.accBy):''}</div>
+        <div style="margin-top:3px">${esc(latest.issue||latest.solution||'')}</div>
+        ${latest.printingAdjust ? `<div style="margin-top:4px;color:#b45309;font-weight:700">🖨️ Feedback Printing: ${esc(latest.printingAdjust)}</div>` : ''}
+      </div>` : `<div class="muted" style="margin-top:6px">Belum ada catatan di folder ini.</div>`}
+    </div>`;
+  });
+
+  return html;
+}
+
+function renderFolderDetail(f){
+  const entries = (f.entries||[]).slice().sort((a,b)=>{
+    const cmp = (b.date+' '+b.time).localeCompare(a.date+' '+a.time);
+    return UI.folderSort === 'desc' ? cmp : -cmp;
+  });
+  const pinned = entries.filter(e=>e.pinned);
+
+  let html = `<div class="card">
+    <div class="flex-between" style="margin-bottom:8px">
+      <button class="btn btn-soft btn-xs" onclick="UI.openFolderId=null;render()">← Kembali</button>
+      <div class="flex-row">
+        <button class="btn btn-primary btn-xs" onclick="exportFolderPDF('${f.id}')">📄 PDF Folder</button>
+        <button class="btn btn-soft-red btn-xs" onclick="deleteFolder('${f.id}')">🗑️</button>
+      </div>
+    </div>
+    <span class="badge b-purple">${esc(f.category)}</span>
+    <div style="font-size:18px;font-weight:900;margin-top:4px">${esc(f.title)}</div>
+    <div class="muted">${esc(f.subtitle||'')}</div>
+    <div style="margin-top:10px">
+      <button class="btn btn-dark btn-sm btn-block" onclick="openFolderEntryModal('${f.id}')">+ Tambah Catatan Update Hari Ini</button>
+    </div>
+  </div>`;
+
+  if(pinned.length){
+    html += `<div class="card" style="background:#fffbeb;border:1.5px solid #f59e0b">
+      <div class="bold" style="color:#92400e;margin-bottom:8px">⚠️ POIN WAJIB DIPERHATIKAN (NEXT BATCH)</div>
+      ${pinned.map(e=>`
+        <div class="item-row" style="border-color:#fde68a">
+          <div class="flex-between">
+            <span class="muted">${fmtDateID(e.date)} ${esc(e.time)} ${e.accBy?'• ACC: '+esc(e.accBy):''}</span>
+            <button class="btn btn-soft-green btn-xs" onclick="togglePinEntry('${f.id}','${e.id}')">✓ Tandai Aman</button>
+          </div>
+          ${e.printingAdjust ? `<div class="alert alert-danger" style="padding:6px 9px;margin:6px 0"><b>🖨️ Treatment di Printing:</b> ${esc(e.printingAdjust)}</div>` : ''}
+          ${e.issue ? `<div class="small" style="margin-top:4px"><b>Kejadian:</b> ${esc(e.issue)}</div>` : ''}
+          ${e.solution ? `<div class="small" style="margin-top:4px;color:#065f46"><b>Penanggulangan:</b> ${esc(e.solution)}</div>` : ''}
+        </div>
+      `).join('')}
+    </div>`;
+  }
+
+  html += `<div class="card">
+    <div class="card-title">
+      <span>🕒 Riwayat Kronologis (${entries.length})</span>
+      <button class="btn btn-soft btn-xs" onclick="UI.folderSort=UI.folderSort==='desc'?'asc':'desc';render()">Urut: ${UI.folderSort==='desc'?'Terbaru ↓':'Terlama ↑'}</button>
+    </div>
+    ${entries.length ? entries.map(e=>`
+      <div class="item-row">
+        <div class="flex-between">
+          <span class="bold small">${fmtDateID(e.date)} • ${esc(e.time)}</span>
+          <div class="flex-row">
+            ${e.accBy ? `<span class="badge b-green">ACC: ${esc(e.accBy)}</span>` : ''}
+            ${e.pinned ? `<span class="badge b-amber">📌 Penting</span>` : ''}
+          </div>
+        </div>
+        ${e.issue ? `<div class="small" style="margin-top:6px"><b>Kendala / Update:</b> ${esc(e.issue)}</div>` : ''}
+        ${e.printingAdjust ? `<div class="small" style="margin-top:4px;color:#b45309"><b>🖨️ Feedback Printing:</b> ${esc(e.printingAdjust)}</div>` : ''}
+        ${e.solution ? `<div class="small" style="margin-top:4px;color:#047857"><b>Solusi / Acuan Next:</b> ${esc(e.solution)}</div>` : ''}
+        ${e.photo ? `<div style="margin-top:7px"><img src="${e.photo}" class="thumb" onclick="openLightbox(this.src)"></div>` : ''}
+        <div class="flex-wrap" style="margin-top:8px">
+          <button class="btn btn-soft-amber btn-xs" onclick="togglePinEntry('${f.id}','${e.id}')">${e.pinned?'Lepas Pin':'📌 Jadikan Perhatian'}</button>
+          <button class="btn btn-soft btn-xs" onclick="openFolderEntryModal('${f.id}','${e.id}')">✏️ Edit</button>
+          <button class="btn btn-soft-red btn-xs" onclick="deleteFolderEntry('${f.id}','${e.id}')">Hapus</button>
+        </div>
+      </div>
+    `).join('') : '<div class="empty-box">Belum ada riwayat catatan.</div>'}
+  </div>`;
+  return html;
+}
+
+// ----- TAB 5: IDE & PUSAT PDF -----
+function renderIde(){
+  const list = STATE.ideas.filter(i => UI.ideFilter==='ALL' || i.cat===UI.ideFilter);
+  let html = `<div class="card card-dark">
+    <div class="bold" style="font-size:15px;margin-bottom:4px">📄 Pusat Cetak Laporan PDF (100% Offline)</div>
+    <div style="font-size:12px;color:#cbd5e1;margin-bottom:10px">Langsung unduh PDF resmi berkop ${esc(STATE.settings.company)} siap kirim WhatsApp ke atasan.</div>
+    <div class="grid-2">
+      <button class="btn btn-primary btn-sm" onclick="exportChartPDF()">📊 PDF Grafik & Evaluasi</button>
+      <button class="btn btn-amber btn-sm" onclick="exportKipPDF()">🎨 PDF Rekap Order KIP</button>
+      <button class="btn btn-green btn-sm" onclick="exportStokSisaPDF()">🛢️ PDF Stok & Obat Sisa</button>
+      <button class="btn btn-soft btn-sm" onclick="exportDOPDF()">📦 PDF Ceklist DO Pagi</button>
+      <button class="btn btn-soft btn-sm" onclick="exportIdeasPDF()" style="grid-column:span 2">💡 PDF Pengajuan Alat, Masukan & Terobosan</button>
+    </div>
+  </div>`;
+
+  html += `<div class="card">
+    <div class="card-title">
+      <span>💡 Kantong Ide, Masukan & Pengajuan</span>
+      <button class="btn btn-primary btn-xs" onclick="openIdeaModal()">+ Catat Ide</button>
+    </div>
+    <div class="muted" style="margin-bottom:8px">Simpan masukan operator atau pengajuan alat/sistem agar siap jawab sewaktu-waktu ditanya atasan.</div>
+    <div class="subtabs">
+      ${['ALL','Pengajuan Alat','Perbaikan Sistem','Masukan Operator','Terobosan / Improve'].map(c=>
+        `<button class="subtab ${UI.ideFilter===c?'active':''}" onclick="UI.ideFilter='${c}';render()">${c==='ALL'?'Semua':c}</button>`
+      ).join('')}
+    </div>
+    ${list.length ? list.map(it=>{
+      const sCls = it.status==='Disetujui / Selesai'?'b-green':(it.status==='Diajukan'?'b-blue':(it.status==='Proses'?'b-amber':'b-gray'));
+      return `<div class="item-row">
+        <div class="flex-between">
+          <span class="badge b-purple">${esc(it.cat)}</span>
+          <span class="badge ${sCls}">${esc(it.status)}</span>
+        </div>
+        <div class="bold" style="margin-top:5px;font-size:14.5px">${esc(it.title)}</div>
+        <div class="muted">${fmtDateID(it.date)}</div>
+        ${it.impact ? `<div class="small" style="margin-top:5px;color:#047857"><b>Manfaat / Dampak:</b> ${esc(it.impact)}</div>` : ''}
+        ${it.note ? `<div class="small" style="margin-top:3px;color:#334155">${esc(it.note)}</div>` : ''}
+        ${it.photo ? `<div style="margin-top:7px"><img src="${it.photo}" class="thumb" onclick="openLightbox(this.src)"></div>` : ''}
+        <div class="flex-wrap" style="margin-top:8px">
+          <button class="btn btn-soft btn-xs" onclick="openIdeaModal('${it.id}')">✏️ Edit</button>
+          <button class="btn btn-soft-red btn-xs" onclick="deleteIdea('${it.id}')">Hapus</button>
+        </div>
+      </div>`;
+    }).join('') : '<div class="empty-box">Belum ada catatan ide atau pengajuan.</div>'}
+  </div>`;
+  return html;
+}
+
+// ===== MODAL SYSTEM =====
+function showModal(title, bodyHtml, footerHtml){
+  document.getElementById('modalTitle').textContent = title;
+  document.getElementById('modalBody').innerHTML = bodyHtml;
+  document.getElementById('modalFooter').innerHTML = footerHtml || '<button class="btn btn-soft" onclick="closeModal()">Tutup</button>';
+  document.getElementById('modalBackdrop').classList.add('open');
+}
+function closeModal(){ document.getElementById('modalBackdrop').classList.remove('open'); }
+function openLightbox(src){ document.getElementById('lightboxImg').src = src; document.getElementById('lightbox').classList.add('open'); }
+function closeLightbox(){ document.getElementById('lightbox').classList.remove('open'); }
+
+// ===== ACTIONS & MODALS =====
+window.switchTab = function(t){ UI.tab = t; UI.openFolderId = null; render(); window.scrollTo(0,0); };
+window.setChartPeriod = function(p){ UI.chartPeriod = p; render(); };
+window.setKipFilter = function(f){ UI.kipFilter = f; render(); };
+window.closeModal = closeModal;
+window.openLightbox = openLightbox;
+window.closeLightbox = closeLightbox;
+window.updateFormulaTableOnly = function(){
+  const f = STATE.formulas.find(x=>x.id===UI.calcFormulaId);
+  if(!f) return;
+  const out = document.getElementById('formulaCalcOutput');
+  if(out) out.innerHTML = renderFormulaTableHtml(computeFormulaRows(f));
+};
+
+// 1. Rekap Admin Harian
+window.openRecapModal = function(iso){
+  const st = getDayStats(iso);
+  const rec = STATE.dailyRecaps[iso] || {meter: st.meter, kg: st.kg, mode:'manual', statusNote:'Lancar', detail:''};
+  showModal('Input / Koreksi Rekap Admin (' + fmtDateID(iso) + ')', `
+    <div class="field"><label>Tanggal</label><input type="date" id="rcDate" value="${esc(iso)}"></div>
+    <div class="field"><label>Mode Perhitungan</label>
+      <select id="rcMode">
+        <option value="manual" ${rec.mode==='manual'?'selected':''}>Gunakan Angka Rekap Admin (Ganti Total Hari Itu)</option>
+        <option value="add" ${rec.mode==='add'?'selected':''}>Tambahkan di Atas Total KIP Aplikasi</option>
+        <option value="auto" ${rec.mode==='auto'?'selected':''}>Otomatis dari KIP Aplikasi Saja</option>
+      </select>
+    </div>
+    <div class="grid-2">
+      <div class="field"><label>Total Meter Kirim Coating (m)</label><input type="number" id="rcMeter" value="${rec.meter||0}"></div>
+      <div class="field"><label>Total Obat Dikirim (kg)</label><input type="number" id="rcKg" value="${rec.kg||0}"></div>
+    </div>
+    <div class="field"><label>Status Kondisi Lapangan</label>
+      <select id="rcStatus">
+        <option value="Lancar" ${rec.statusNote==='Lancar'?'selected':''}>Lancar / Tercapai</option>
+        <option value="Trouble" ${rec.statusNote==='Trouble'?'selected':''}>Ada Hambatan / Lost Time</option>
+      </select>
+    </div>
+    <div class="field"><label>Keterangan Trouble / Faktor Kelancaran (Untuk Briefing & PDF Atasan)</label>
+      <textarea id="rcDetail" placeholder="Mis: Tunggu tong kosong 1 jam, monyl sobek, atau berjalan lancar karena stok uncolor siap...">${esc(rec.detail||'')}</textarea>
+    </div>
+  `, `<button class="btn btn-soft" onclick="closeModal()">Batal</button><button class="btn btn-primary" onclick="saveRecap()">Simpan Rekap</button>`);
+};
+window.saveRecap = function(){
+  const d = document.getElementById('rcDate').value || todayISO();
+  const mode = document.getElementById('rcMode').value;
+  if(mode === 'auto'){
+    delete STATE.dailyRecaps[d];
+  } else {
+    STATE.dailyRecaps[d] = {
+      mode,
+      meter: Number(document.getElementById('rcMeter').value)||0,
+      kg: Number(document.getElementById('rcKg').value)||0,
+      statusNote: document.getElementById('rcStatus').value,
+      detail: document.getElementById('rcDetail').value.trim()
+    };
+  }
+  saveState('Rekap Harian', fmtDateID(d) + ' (' + mode + ')');
+  closeModal(); render(); toast('Rekap harian tersimpan!');
+};
+
+// 2. Briefing Notes
+window.openBriefingNoteModal = function(){
+  showModal('Tambah Poin Briefing Pagi (08.00)', `
+    <div class="field"><label>Kategori</label>
+      <select id="bnCat">
+        <option>Evaluasi Kemarin</option>
+        <option>Arahan Atasan</option>
+        <option>Masukan Operator</option>
+        <option>Info Lapangan</option>
+      </select>
+    </div>
+    <div class="field"><label>Isi Poin Briefing</label><textarea id="bnText" placeholder="Tulis hal yang tidak boleh lupa disampaikan saat briefing..."></textarea></div>
+  `, `<button class="btn btn-soft" onclick="closeModal()">Batal</button><button class="btn btn-primary" onclick="saveBriefingNote()">Simpan</button>`);
+};
+window.saveBriefingNote = function(){
+  const text = document.getElementById('bnText').value.trim();
+  if(!text){ toast('Isi poin briefing dulu'); return; }
+  STATE.briefingNotes.unshift({id:uid('bn'), date:todayISO(), cat:document.getElementById('bnCat').value, text, done:false});
+  saveState('Poin Briefing', text.slice(0,50));
+  closeModal(); render();
+};
+window.toggleBriefingNote = function(id){
+  const n = STATE.briefingNotes.find(x=>x.id===id);
+  if(n){ n.done = !n.done; saveState(); render(); }
+};
+window.deleteBriefingNote = function(id){
+  STATE.briefingNotes = STATE.briefingNotes.filter(x=>x.id!==id);
+  saveState(); render();
+};
+
+// 3. Shift 2 Jobs
+window.openShift2Modal = function(){
+  showModal('Tambah Job List Shift 2 (Siang)', `
+    <div class="field"><label>Jenis Pekerjaan</label>
+      <select id="s2Type">
+        <option>Bikin Sol/Uncolor</option>
+        <option>Bikin Lem</option>
+        <option>Filtering</option>
+        <option>Matching Hitam</option>
+        <option>Cuci Tong / Persiapan</option>
+        <option>Lainnya</option>
+      </select>
+    </div>
+    <div class="field"><label>Instruksi Tugas</label><textarea id="s2Text" placeholder="Mis: Bikin Corona Base 1 batch 700 kg atau saring sisa warna hitam..."></textarea></div>
+    <div class="field"><label>Catatan Tambahan</label><input id="s2Note" placeholder="Opsional"></div>
+  `, `<button class="btn btn-soft" onclick="closeModal()">Batal</button><button class="btn btn-primary" onclick="saveShift2()">Simpan Tugas</button>`);
+};
+window.saveShift2 = function(){
+  const text = document.getElementById('s2Text').value.trim();
+  if(!text){ toast('Isi instruksi tugas dulu'); return; }
+  STATE.shift2Jobs.unshift({id:uid('s2'), date:todayISO(), type:document.getElementById('s2Type').value, text, status:'Belum', note:document.getElementById('s2Note').value.trim()});
+  saveState('Job Shift 2', text.slice(0,50));
+  closeModal(); render();
+};
+window.setShift2Status = function(id, st){
+  const j = STATE.shift2Jobs.find(x=>x.id===id);
+  if(j){ j.status = st; saveState('Status Shift 2', j.text.slice(0,30)+' -> '+st); render(); }
+};
+window.deleteShift2 = function(id){
+  STATE.shift2Jobs = STATE.shift2Jobs.filter(x=>x.id!==id);
+  saveState(); render();
+};
+
+// 4. Order KIP CRUD + Auto Stock Deduction + Warnings
+function buildSourceOptions(layer, selectedVal){
+  let opts = '<option value="">-- Tidak Potong Stok --</option>';
+  const uncs = STATE.stocks.filter(s=>s.category==='Uncolor');
+  opts += '<optgroup label="Stok Uncolor / Sol">';
+  uncs.forEach(s=>{
+    const v = 'Uncolor|' + s.id;
+    opts += `<option value="${v}" ${selectedVal===v?'selected':''}>${esc(s.name)} (Stok: ${fmtNum(s.kg,0)} kg)</option>`;
+  });
+  opts += '</optgroup>';
+  const sisas = STATE.sisaStocks.filter(s=>(Number(s.kg)||0)>0);
+  if(sisas.length){
+    opts += '<optgroup label="♻️ Obat Sisa Coating">';
+    sisas.forEach(s=>{
+      const v = 'Sisa|' + s.id;
+      opts += `<option value="${v}" ${selectedVal===v?'selected':''}>[SISA ${esc(s.layer)}] ${esc(s.warna)} (${fmtNum(s.kg,0)} kg)</option>`;
+    });
+    opts += '</optgroup>';
+  }
+  return opts;
+}
+
+window.openKipModal = function(editId){
+  const k = editId ? STATE.kips.find(x=>x.id===editId) : null;
+  const skinSel = k && k.skinSourceId ? (k.skinSourceType+'|'+k.skinSourceId) : 'Uncolor|stk_cor_skin';
+  const baseSel = k && k.baseSourceId ? (k.baseSourceType+'|'+k.baseSourceId) : 'Uncolor|stk_cor_base';
+  showModal(k ? 'Edit Order KIP' : 'Input Order KIP Baru', `
+    <input type="hidden" id="kipEditId" value="${k?k.id:''}">
+    <div id="kipLiveAlerts"></div>
+    <div class="grid-2">
+      <div class="field"><label>No. KIP</label><input id="kipNo" value="${esc(k?k.noKip:'KIP-'+(STATE.kips.length+1))}"></div>
+      <div class="field"><label>Tanggal</label><input type="date" id="kipDate" value="${esc(k?k.date:todayISO())}"></div>
+    </div>
+    <div class="grid-2">
+      <div class="field"><label>Desain</label><input id="kipDesain" placeholder="Mis: Hammer / Pegasus" value="${esc(k?k.desain:'')}" oninput="updateKipLiveAlerts()"></div>
+      <div class="field"><label>Warna</label><input id="kipWarna" placeholder="Mis: Green / Maroon / Hitam" value="${esc(k?k.warna:'')}" oninput="updateKipLiveAlerts()"></div>
+    </div>
+    <div class="grid-2">
+      <div class="field"><label>Kebutuhan Meter Coating (m)</label><input type="number" id="kipMeter" value="${k?k.meter:1000}"></div>
+      <div class="field"><label>Status Awal</label>
+        <select id="kipStatus">
+          ${['Antri/Turun','Coloring','Tunggu ACC','Filtering','Kirim Coating'].map(st=>`<option ${k&&k.status===st?'selected':''}>${st}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="field"><label>Skin (kg)</label><input type="number" id="kipSkinKg" value="${k?k.skinKg:0}"></div>
+      <div class="field"><label>Ambil Skin Dari</label><select id="kipSkinSrc" onchange="updateKipLiveAlerts()">${buildSourceOptions('Skin', skinSel)}</select></div>
+    </div>
+    <div class="grid-2">
+      <div class="field"><label>Base (kg)</label><input type="number" id="kipBaseKg" value="${k?k.baseKg:0}"></div>
+      <div class="field"><label>Ambil Base Dari</label><select id="kipBaseSrc" onchange="updateKipLiveAlerts()">${buildSourceOptions('Base', baseSel)}</select></div>
+    </div>
+    ${!k ? `<div class="field"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="kipAutoDeduct" checked style="width:18px;height:18px"> Otomatis potong saldo Uncolor / Obat Sisa yang dipilih</label></div>` : ''}
+    <div class="field"><label>ACC Oleh (Opsional)</label><input id="kipAccBy" value="${esc(k?k.accBy:'')}" placeholder="Mis: Pak Edi / Pak Abdul"></div>
+    <div class="field"><label>Catatan</label><textarea id="kipNote" placeholder="Catatan lapangan...">${esc(k?k.note:'')}</textarea></div>
+  `, `<button class="btn btn-soft" onclick="closeModal()">Batal</button><button class="btn btn-primary" onclick="saveKip()">Simpan Order KIP</button>`);
+  updateKipLiveAlerts();
+};
+
+window.updateKipLiveAlerts = function(){
+  const box = document.getElementById('kipLiveAlerts');
+  if(!box) return;
+  const desain = document.getElementById('kipDesain').value;
+  const warna = document.getElementById('kipWarna').value;
+  const folders = findMatchingFolders(desain, warna, []);
+  const sisas = findMatchingSisa(warna);
+  let h = '';
+  if(folders.length){
+    h += `<div class="alert alert-warn"><b>⚠️ PERHATIAN BUKU WARNA & PRINTING:</b>`;
+    folders.slice(0,2).forEach(f=>{
+      const last = (f.entries||[]).slice().sort((a,b)=>(b.date+' '+b.time).localeCompare(a.date+' '+a.time))[0];
+      h += `<div style="margin-top:4px">• <b>${esc(f.title)}</b> (${fmtDateID(last.date)}): ${esc(last.issue||last.solution||'')}${last.printingAdjust?' <br><b>🖨️ Printing:</b> '+esc(last.printingAdjust):''}</div>`;
+    });
+    h += `</div>`;
+  }
+  if(sisas.length){
+    h += `<div class="alert alert-ok"><b>♻️ ADA OBAT SISA COCOK (${sisas.length}):</b> `;
+    h += sisas.map(s=>`${esc(s.warna)} [${esc(s.layer)} ${fmtNum(s.kg,0)} kg]`).join(', ') + '. Pilih di dropdown Skin/Base agar terpakai duluan!</div>';
+  }
+  box.innerHTML = h;
+};
+
+function parseSrc(val){
+  if(!val) return {type:'', id:'', name:'-'};
+  const [type, id] = val.split('|');
+  if(type==='Uncolor'){
+    const s = STATE.stocks.find(x=>x.id===id);
+    return {type, id, name: s?s.name:'Uncolor'};
+  }
+  const s = STATE.sisaStocks.find(x=>x.id===id);
+  return {type, id, name: s?('Sisa '+s.warna+' ('+s.layer+')'):'Obat Sisa'};
+}
+
+function deductSource(src, kg){
+  if(!src.id || !kg || kg<=0) return;
+  if(src.type==='Uncolor'){
+    const s = STATE.stocks.find(x=>x.id===src.id);
+    if(s) s.kg = Math.max(0, (Number(s.kg)||0) - kg);
+  } else if(src.type==='Sisa'){
+    const s = STATE.sisaStocks.find(x=>x.id===src.id);
+    if(s) s.kg = Math.max(0, (Number(s.kg)||0) - kg);
+  }
+}
+
+window.saveKip = function(){
+  const editId = document.getElementById('kipEditId').value;
+  const noKip = document.getElementById('kipNo').value.trim() || 'KIP';
+  const date = document.getElementById('kipDate').value || todayISO();
+  const desain = document.getElementById('kipDesain').value.trim();
+  const warna = document.getElementById('kipWarna').value.trim();
+  if(!desain || !warna){ toast('Desain dan Warna wajib diisi'); return; }
+  const meter = Number(document.getElementById('kipMeter').value)||0;
+  const status = document.getElementById('kipStatus').value;
+  const skinKg = Number(document.getElementById('kipSkinKg').value)||0;
+  const baseKg = Number(document.getElementById('kipBaseKg').value)||0;
+  const skinSrc = parseSrc(document.getElementById('kipSkinSrc').value);
+  const baseSrc = parseSrc(document.getElementById('kipBaseSrc').value);
+  const accBy = document.getElementById('kipAccBy').value.trim();
+  const note = document.getElementById('kipNote').value.trim();
+
+  if(editId){
+    const k = STATE.kips.find(x=>x.id===editId);
+    if(k){
+      Object.assign(k, {
+        noKip, date, desain, warna, meter, status,
+        skinKg, skinSourceType:skinSrc.type, skinSourceId:skinSrc.id, skinSourceName:skinSrc.name,
+        baseKg, baseSourceType:baseSrc.type, baseSourceId:baseSrc.id, baseSourceName:baseSrc.name,
+        accBy, note
+      });
+      saveState('Edit KIP', noKip + ' ' + desain + ' ' + warna);
+    }
+  } else {
+    const t = nowTime();
+    const times = {turun:t, coloring:'', acc:'', filtering:'', kirim:''};
+    if(status==='Coloring') times.coloring = t;
+    if(status==='Tunggu ACC') times.coloring = t;
+    if(status==='Filtering'){ times.acc = t; times.filtering = t; }
+    if(status==='Kirim Coating'){ times.kirim = t; }
+    STATE.kips.unshift({
+      id:uid('kip'), date, noKip, desain, warna, meter,
+      skinKg, skinSourceType:skinSrc.type, skinSourceId:skinSrc.id, skinSourceName:skinSrc.name,
+      baseKg, baseSourceType:baseSrc.type, baseSourceId:baseSrc.id, baseSourceName:baseSrc.name,
+      status, trouble:'', times, accBy, note
+    });
+    const deduct = document.getElementById('kipAutoDeduct');
+    if(deduct && deduct.checked){
+      deductSource(skinSrc, skinKg);
+      deductSource(baseSrc, baseKg);
+    }
+    saveState('Order KIP Baru', noKip + ' - ' + desain + ' ' + warna + ' (' + meter + ' m)');
+  }
+  closeModal(); render(); toast('Order KIP tersimpan!');
+};
+
+window.advanceKip = function(id){
+  const k = STATE.kips.find(x=>x.id===id);
+  if(!k) return;
+  const t = nowTime();
+  k.times = k.times || {};
+  if(k.status==='Antri/Turun'){ k.status='Coloring'; k.times.coloring=t; }
+  else if(k.status==='Coloring'){ k.status='Tunggu ACC'; }
+  else if(k.status==='Tunggu ACC'){ k.status='Filtering'; k.times.acc=t; k.times.filtering=t; k.trouble=''; }
+  else if(k.status==='Filtering'){ k.status='Kirim Coating'; k.times.kirim=t; k.trouble=''; }
+  saveState('Update Progres KIP', k.noKip + ' -> ' + k.status + ' (' + t + ')');
+  render(); toast(k.noKip + ' → ' + k.status);
+};
+
+window.openKipTroubleModal = function(id){
+  const k = STATE.kips.find(x=>x.id===id);
+  if(!k) return;
+  const presets = ['Tunggu Tong','Tong Belum Bersih','Monyl Sobek','Pigmen Baru / Adjust','Bahan Belum DO','Pending'];
+  showModal('Catat Kendala / Lost Time (' + k.noKip + ')', `
+    <div class="section-label">Pilih Cepat (1 Ketuk)</div>
+    <div class="flex-wrap" style="margin-bottom:12px">
+      ${presets.map(p=>`<button class="btn btn-soft-red btn-xs" onclick="setKipTrouble('${k.id}','${p}')">${p}</button>`).join('')}
+      <button class="btn btn-soft-green btn-xs" onclick="setKipTrouble('${k.id}','')">✓ Hapus Kendala (Lancar)</button>
+    </div>
+    <div class="field"><label>Atau Ketik Kendala Lain</label><input id="ktCustom" value="${esc(k.trouble||'')}" placeholder="Mis: Tunggu tangki #3 kosong"></div>
+  `, `<button class="btn btn-soft" onclick="closeModal()">Batal</button><button class="btn btn-red" onclick="setKipTrouble('${k.id}', document.getElementById('ktCustom').value.trim())">Simpan Kendala</button>`);
+};
+window.setKipTrouble = function(id, tr){
+  const k = STATE.kips.find(x=>x.id===id);
+  if(k){
+    k.trouble = tr;
+    saveState('Kendala KIP', k.noKip + ': ' + (tr||'Lancar'));
+  }
+  closeModal(); render();
+};
+window.deleteKip = function(id){
+  if(!confirm('Hapus Order KIP ini?')) return;
+  STATE.kips = STATE.kips.filter(x=>x.id!==id);
+  saveState('Hapus KIP', id); render();
+};
+
+// 5. Dapur Stok & Lem & Sisa & DO
+window.openNewStockModal = function(cat){
+  showModal('Tambah Jenis ' + cat + ' Baru', `
+    <div class="field"><label>Nama ${cat}</label><input id="nsName" placeholder="Mis: SB 3 Base / Lem Super"></div>
+    <div class="grid-2">
+      <div class="field"><label>Layer / Tipe</label>
+        <select id="nsLayer">${cat==='Lem'?'<option>Lem</option>':'<option>Base</option><option>Skin</option><option>Umum</option>'}</select>
+      </div>
+      <div class="field"><label>Stok Awal (kg)</label><input type="number" id="nsKg" value="0"></div>
+    </div>
+    <div class="field"><label>Batas Stok Minimum (kg)</label><input type="number" id="nsMin" value="150"></div>
+    <div class="field"><label>Catatan</label><input id="nsNote" placeholder="Opsional"></div>
+  `, `<button class="btn btn-soft" onclick="closeModal()">Batal</button><button class="btn btn-primary" onclick="saveNewStock('${cat}')">Simpan</button>`);
+};
+window.saveNewStock = function(cat){
+  const name = document.getElementById('nsName').value.trim();
+  if(!name){ toast('Nama wajib diisi'); return; }
+  STATE.stocks.push({id:uid('stk'), name, category:cat, layer:document.getElementById('nsLayer').value, kg:Number(document.getElementById('nsKg').value)||0, minKg:Number(document.getElementById('nsMin').value)||100, planKg:0, note:document.getElementById('nsNote').value.trim()});
+  saveState('Tambah Item Stok', name); closeModal(); render();
+};
+
+window.openStockAdjustModal = function(id, mode){
+  const s = STATE.stocks.find(x=>x.id===id);
+  if(!s) return;
+  const fld = STATE.folders.find(f=>f.title.toLowerCase()===s.name.toLowerCase());
+  const pinned = fld ? (fld.entries||[]).filter(e=>e.pinned) : [];
+  showModal((mode==='add'?'+ Tambah Hasil Produksi: ':'Koreksi Stok & Rencana: ') + s.name, `
+    ${pinned.length ? `<div class="alert alert-warn"><b>⚠️ PERHATIAN SEBELUM BIKIN ${esc(s.name)}:</b><br>${esc(pinned[0].issue||'')} ${pinned[0].solution?'→ '+esc(pinned[0].solution):''}</div>` : ''}
+    ${mode==='add'
+      ? `<div class="field"><label>Tambah Berat Hasil Mixing (kg)</label><input type="number" id="saAdd" value="400"></div>`
+      : `<div class="grid-2"><div class="field"><label>Stok Aktual Sekarang (kg)</label><input type="number" id="saKg" value="${s.kg}"></div><div class="field"><label>Rencana Produksi (kg)</label><input type="number" id="saPlan" value="${s.planKg||0}"></div></div>
+         <div class="field"><label>Batas Minimum (kg)</label><input type="number" id="saMin" value="${s.minKg||100}"></div>`
+    }
+    <div class="field"><label>Catatan</label><input id="saNote" value="${esc(s.note||'')}"></div>
+  `, `<button class="btn btn-soft" onclick="closeModal()">Batal</button><button class="btn btn-green" onclick="saveStockAdjust('${id}','${mode}')">Simpan</button>`);
+};
+window.saveStockAdjust = function(id, mode){
+  const s = STATE.stocks.find(x=>x.id===id);
+  if(!s) return;
+  if(mode==='add'){
+    const add = Number(document.getElementById('saAdd').value)||0;
+    s.kg = (Number(s.kg)||0) + add;
+    if(s.planKg > 0) s.planKg = Math.max(0, s.planKg - add);
+    saveState('Produksi '+s.name, '+'+add+' kg (Total '+s.kg+' kg)');
+  } else {
+    s.kg = Number(document.getElementById('saKg').value)||0;
+    s.planKg = Number(document.getElementById('saPlan').value)||0;
+    s.minKg = Number(document.getElementById('saMin').value)||100;
+    saveState('Koreksi Stok', s.name+' = '+s.kg+' kg');
+  }
+  s.note = document.getElementById('saNote').value.trim();
+  closeModal(); render(); toast('Stok diperbarui!');
+};
+
+window.openLemDispatchModal = function(id){
+  const s = STATE.stocks.find(x=>x.id===id);
+  if(!s) return;
+  showModal('Kirim Tong ' + s.name + ' ke Coating', `
+    <div class="muted" style="margin-bottom:8px">Stok tersedia: <b>${fmtNum(s.kg,0)} kg</b>. Catat sesuai timbangan tong (mis. 196 kg / 150 kg).</div>
+    <div class="field"><label>Berat Tong Dikirim (kg)</label><input type="number" id="ldKg" value="196"></div>
+    <div class="field"><label>Catatan (Tong ke berapa / Operator)</label><input id="ldNote" placeholder="Mis: Tong ke-2 dikirim ke Coating"></div>
+  `, `<button class="btn btn-soft" onclick="closeModal()">Batal</button><button class="btn btn-primary" onclick="saveLemDispatch('${id}')">Catat Kirim</button>`);
+};
+window.saveLemDispatch = function(id){
+  const s = STATE.stocks.find(x=>x.id===id);
+  if(!s) return;
+  const kg = Number(document.getElementById('ldKg').value)||0;
+  if(kg<=0){ toast('Masukkan berat kg'); return; }
+  s.kg = Math.max(0, (Number(s.kg)||0) - kg);
+  STATE.lemDispatches.unshift({id:uid('ld'), stockId:s.id, stockName:s.name, date:todayISO(), time:nowTime(), kg, note:document.getElementById('ldNote').value.trim()});
+  saveState('Kirim Lem', s.name + ' ' + kg + ' kg ke Coating');
+  closeModal(); render(); toast('Pengiriman lem dicatat!');
+};
+
+// Sisa Coating
+window.openSisaModal = function(editId){
+  const s = editId ? STATE.sisaStocks.find(x=>x.id===editId) : null;
+  showModal(s?'Edit Obat Sisa Coating':'Catat Obat Sisa Coating', `
+    <input type="hidden" id="ssId" value="${s?s.id:''}">
+    <div class="grid-2">
+      <div class="field"><label>Jenis Layer</label><select id="ssLayer"><option ${s&&s.layer==='Skin'?'selected':''}>Skin</option><option ${s&&s.layer==='Base'?'selected':''}>Base</option></select></div>
+      <div class="field"><label>Berat Sisa (kg)</label><input type="number" id="ssKg" value="${s?s.kg:50}"></div>
+    </div>
+    <div class="field"><label>Warna / Keterangan Campur</label><input id="ssWarna" value="${esc(s?s.warna:'')}" placeholder="Mis: Campur (Untuk Hitam) / Maroon / Hijau"></div>
+    <div class="grid-2">
+      <div class="field"><label>Formula Asal</label><input id="ssForm" value="${esc(s?s.formula:'Corona Skin')}" placeholder="Corona / Lancer / SB"></div>
+      <div class="field"><label>Nomor Tong / Lokasi</label><input id="ssLok" value="${esc(s?s.lokasi:'')}" placeholder="Mis: Tong #12"></div>
+    </div>
+    <div class="field"><label>Catatan</label><input id="ssNote" value="${esc(s?s.note:'')}" placeholder="Kondisi obat sisa..."></div>
+  `, `<button class="btn btn-soft" onclick="closeModal()">Batal</button><button class="btn btn-primary" onclick="saveSisa()">Simpan</button>`);
+};
+window.saveSisa = function(){
+  const id = document.getElementById('ssId').value;
+  const obj = {
+    layer: document.getElementById('ssLayer').value,
+    kg: Number(document.getElementById('ssKg').value)||0,
+    warna: document.getElementById('ssWarna').value.trim() || 'Campur',
+    formula: document.getElementById('ssForm').value.trim(),
+    lokasi: document.getElementById('ssLok').value.trim(),
+    note: document.getElementById('ssNote').value.trim(),
+    date: todayISO()
+  };
+  if(id){
+    const ex = STATE.sisaStocks.find(x=>x.id===id);
+    if(ex) Object.assign(ex, obj);
+  } else {
+    STATE.sisaStocks.unshift(Object.assign({id:uid('sisa')}, obj));
+  }
+  saveState('Obat Sisa', obj.warna + ' (' + obj.kg + ' kg)');
+  closeModal(); render();
+};
+window.useSisaManual = function(id){
+  const s = STATE.sisaStocks.find(x=>x.id===id);
+  if(!s) return;
+  const v = prompt('Pakai berapa kg dari ' + s.warna + ' (tersedia ' + s.kg + ' kg)?', s.kg);
+  if(v===null) return;
+  const kg = Number(v)||0;
+  s.kg = Math.max(0, s.kg - kg);
+  saveState('Pakai Obat Sisa', s.warna + ' -' + kg + ' kg');
+  render();
+};
+window.deleteSisa = function(id){
+  STATE.sisaStocks = STATE.sisaStocks.filter(x=>x.id!==id);
+  saveState('Hapus Obat Sisa', id); render();
+};
+
+// Ceklist DO
+window.cycleDOStatus = function(id){
+  const it = STATE.doItems.find(x=>x.id===id);
+  if(!it) return;
+  const seq = ['Aman','Menipis','Wajib DO'];
+  it.status = seq[(seq.indexOf(it.status)+1)%seq.length];
+  saveState('Status DO', it.name + ' -> ' + it.status);
+  render();
+};
+window.updateDONote = function(id, val){
+  const it = STATE.doItems.find(x=>x.id===id);
+  if(it){ it.qtyNote = val; saveState(); }
+};
+window.resetAllDOAman = function(){
+  STATE.doItems.forEach(i=>{ i.status='Aman'; i.qtyNote=''; });
+  saveState('Reset DO', 'Semua bahan direset Aman'); render();
+};
+window.openNewDOModal = function(type){
+  showModal('Tambah Bahan Baku ' + type, `
+    <div class="field"><label>Nama Bahan</label><input id="ndName" placeholder="Mis: Pigmen Hitam / ESO / CaCO3"></div>
+  `, `<button class="btn btn-soft" onclick="closeModal()">Batal</button><button class="btn btn-primary" onclick="saveNewDO('${type}')">Tambah</button>`);
+};
+window.saveNewDO = function(type){
+  const name = document.getElementById('ndName').value.trim();
+  if(!name) return;
+  STATE.doItems.push({id:uid('do'), name, type, status:'Aman', qtyNote:''});
+  saveState('Tambah Bahan DO', name); closeModal(); render();
+};
+window.deleteDOItem = function(id){
+  STATE.doItems = STATE.doItems.filter(x=>x.id!==id);
+  saveState(); render();
+};
+window.copyDOWhatsApp = function(){
+  const need = STATE.doItems.filter(i=>i.status!=='Aman');
+  let txt = '*CEKLIST DO BAHAN BAKU MIXING*\n' + (STATE.settings.company||'PT KAS') + '\nTanggal: ' + fmtDateID(todayISO()) + '\n\n';
+  if(!need.length) txt += 'Semua bahan baku terpantau AMAN.';
+  else need.forEach((i,idx)=>{ txt += (idx+1)+'. ['+i.status+'] '+i.name+' ('+i.type+')'+(i.qtyNote?' — '+i.qtyNote:'')+'\n'; });
+  copyText(txt, 'Daftar DO disalin untuk WhatsApp!');
+};
+
+// 6. Formula Editor
+window.openFormulaModal = function(editId){
+  const f = editId ? STATE.formulas.find(x=>x.id===editId) : null;
+  const rows = f ? f.items : [
+    {name:'Resin PVC', val:100, isResin:true},
+    {name:'DINP', val:70, isResin:false},
+    {name:'Omya', val:35, isResin:false}
+  ];
+  showModal(f?'Edit Formula':'Tambah Formula Baru (PHR / % / kg)', `
+    <input type="hidden" id="fmId" value="${f?f.id:''}">
+    <div class="field"><label>Nama Formula (Uncolor / Lem)</label><input id="fmName" value="${esc(f?f.name:'')}" placeholder="Mis: Corona Base / Lem PVC 1"></div>
+    <div class="grid-2">
+      <div class="field"><label>Kategori</label><select id="fmCat"><option ${f&&f.category==='Uncolor'?'selected':''}>Uncolor</option><option ${f&&f.category==='Lem'?'selected':''}>Lem</option></select></div>
+      <div class="field"><label>Basis Input Resep</label>
+        <select id="fmMode">
+          <option value="PHR" ${!f||f.mode==='PHR'?'selected':''}>PHR (Resin = 100)</option>
+          <option value="PERSEN" ${f&&f.mode==='PERSEN'?'selected':''}>Persentase (%)</option>
+          <option value="KG" ${f&&f.mode==='KG'?'selected':''}>Berat Patokan (kg)</option>
+        </select>
+      </div>
+    </div>
+    <div class="field"><label>Catatan Resep</label><input id="fmNote" value="${esc(f?f.note:'')}" placeholder="Opsional"></div>
+    <div class="section-label">Komposisi Bahan (Centang "R" pada bahan Resin)</div>
+    <div id="fmRows">
+      ${rows.map(r=>buildFormulaRowInput(r.name, r.val, r.isResin)).join('')}
+    </div>
+    <button class="btn btn-soft btn-xs" style="margin-top:6px" onclick="addFormulaRowInput()">+ Tambah Baris Bahan</button>
+  `, `<button class="btn btn-soft" onclick="closeModal()">Batal</button><button class="btn btn-primary" onclick="saveFormula()">Simpan Formula</button>`);
+};
+function buildFormulaRowInput(name, val, isResin){
+  return `<div class="flex-row fm-row" style="margin-bottom:6px">
+    <input class="fm-n" placeholder="Nama Bahan" value="${esc(name||'')}" style="flex:2;padding:7px 9px">
+    <input class="fm-v" type="number" step="any" placeholder="Nilai" value="${val||''}" style="flex:1;padding:7px 9px">
+    <label style="display:flex;align-items:center;gap:3px;font-size:11px;white-space:nowrap"><input type="checkbox" class="fm-r" ${isResin?'checked':''} style="width:16px;height:16px">R</label>
+    <button class="btn btn-xs muted" onclick="this.parentElement.remove()">✕</button>
+  </div>`;
+}
+window.addFormulaRowInput = function(){
+  document.getElementById('fmRows').insertAdjacentHTML('beforeend', buildFormulaRowInput('', '', false));
+};
+window.saveFormula = function(){
+  const id = document.getElementById('fmId').value;
+  const name = document.getElementById('fmName').value.trim();
+  if(!name){ toast('Nama formula wajib diisi'); return; }
+  const items = [];
+  document.querySelectorAll('#fmRows .fm-row').forEach(r=>{
+    const n = r.querySelector('.fm-n').value.trim();
+    const v = Number(r.querySelector('.fm-v').value)||0;
+    const isResin = r.querySelector('.fm-r').checked;
+    if(n && v>0) items.push({name:n, val:v, isResin});
+  });
+  if(!items.length){ toast('Isi minimal 1 bahan'); return; }
+  const obj = {name, category:document.getElementById('fmCat').value, mode:document.getElementById('fmMode').value, note:document.getElementById('fmNote').value.trim(), items};
+  if(id){
+    const ex = STATE.formulas.find(x=>x.id===id);
+    if(ex) Object.assign(ex, obj);
+  } else {
+    const nf = Object.assign({id:uid('frm')}, obj);
+    STATE.formulas.push(nf);
+    UI.calcFormulaId = nf.id;
+  }
+  saveState('Formula', name); closeModal(); render(); toast('Formula tersimpan!');
+};
+window.deleteFormula = function(id){
+  if(!confirm('Hapus formula ini?')) return;
+  STATE.formulas = STATE.formulas.filter(x=>x.id!==id);
+  UI.calcFormulaId = STATE.formulas[0]?STATE.formulas[0].id:null;
+  saveState('Hapus Formula', id); render();
+};
+window.copyFormulaWA = function(){
+  const f = STATE.formulas.find(x=>x.id===UI.calcFormulaId);
+  if(!f) return;
+  const c = computeFormulaRows(f);
+  let txt = '*TAKARAN BATCH: ' + f.name + '*\nTarget Total: ' + fmtNum(c.targetTotalKg,2) + ' kg (Total PHR: ' + fmtNum(c.totalPHR,2) + ')\n\n';
+  c.rows.forEach((r,i)=>{ txt += (i+1)+'. '+r.name+': *'+fmtNum(r.kg,2)+' kg* ('+fmtNum(r.phr,1)+' PHR / '+fmtNum(r.pct,1)+'%)\n'; });
+  copyText(txt, 'Takaran batch disalin untuk WA!');
+};
+
+// 7. Buku Warna / Folder Catatan
+window.openFolderDirect = function(fid){ UI.tab='warna'; UI.openFolderId=fid; render(); };
+window.openOrCreateFolder = function(cat, title){
+  let f = STATE.folders.find(x=>x.title.toLowerCase()===title.toLowerCase());
+  if(!f){
+    f = {id:uid('fld'), category:cat, title, subtitle:cat, entries:[]};
+    STATE.folders.unshift(f);
+    saveState('Buat Folder', title);
+  }
+  UI.tab='warna'; UI.openFolderId=f.id; render();
+};
+window.openQuickColorNoteFromKip = function(kipId){
+  const k = STATE.kips.find(x=>x.id===kipId);
+  if(!k) return;
+  const title = k.desain + ' — ' + k.warna;
+  let f = STATE.folders.find(x=>x.title.toLowerCase()===title.toLowerCase());
+  if(!f){
+    f = {id:uid('fld'), category:'Warna', title, subtitle:'Desain '+k.desain+' | Warna '+k.warna, entries:[]};
+    STATE.folders.unshift(f);
+    saveState('Buat Folder Warna', title);
+  }
+  openFolderEntryModal(f.id, null, k.accBy);
+};
+window.openNewFolderModal = function(){
+  showModal('Buat Folder Catatan Baru', `
+    <div class="field"><label>Kategori</label><select id="nfCat"><option value="Warna">Warna & Desain</option><option value="Uncolor">Uncolor / Sol</option><option value="Lem">Lem</option></select></div>
+    <div class="field"><label>Nama Folder</label><input id="nfTitle" placeholder="Mis: Hammer — Maroon / Pegasus — Blue / Corona Base"></div>
+    <div class="field"><label>Keterangan Singkat</label><input id="nfSub" placeholder="Opsional"></div>
+  `, `<button class="btn btn-soft" onclick="closeModal()">Batal</button><button class="btn btn-primary" onclick="saveNewFolder()">Buat Folder</button>`);
+};
+window.saveNewFolder = function(){
+  const title = document.getElementById('nfTitle').value.trim();
+  if(!title){ toast('Nama folder wajib diisi'); return; }
+  const nf = {id:uid('fld'), category:document.getElementById('nfCat').value, title, subtitle:document.getElementById('nfSub').value.trim(), entries:[]};
+  STATE.folders.unshift(nf);
+  saveState('Folder Baru', title); closeModal(); UI.openFolderId=nf.id; render();
+};
+window.deleteFolder = function(fid){
+  if(!confirm('Hapus folder beserta semua catatannya?')) return;
+  STATE.folders = STATE.folders.filter(x=>x.id!==fid);
+  UI.openFolderId=null; saveState('Hapus Folder', fid); render();
+};
+
+let _tempPhoto = '';
+window.handleModalPhoto = function(input, previewId){
+  const file = input.files && input.files[0];
+  if(!file) return;
+  compressImageFile(file, function(dataUrl){
+    _tempPhoto = dataUrl;
+    const p = document.getElementById(previewId);
+    if(p) p.innerHTML = dataUrl ? `<img src="${dataUrl}" class="thumb" style="margin-top:6px">` : '';
+  });
+};
+
+window.openFolderEntryModal = function(fid, eid, prefillAcc){
+  const f = STATE.folders.find(x=>x.id===fid);
+  if(!f) return;
+  const e = eid ? (f.entries||[]).find(x=>x.id===eid) : null;
+  _tempPhoto = e ? (e.photo||'') : '';
+  showModal((e?'Edit Catatan: ':'Tambah Catatan: ') + f.title, `
+    <div class="grid-2">
+      <div class="field"><label>Tanggal</label><input type="date" id="feDate" value="${esc(e?e.date:todayISO())}"></div>
+      <div class="field"><label>Jam</label><input type="time" id="feTime" value="${esc(e?e.time:nowTime())}"></div>
+    </div>
+    <div class="field"><label>Di-ACC Oleh</label><input id="feAcc" value="${esc(e?e.accBy:(prefillAcc||''))}" placeholder="Mis: Pak Edi / Pak Abdul / Rizal"></div>
+    <div class="field"><label>Kejadian / Masalah / Perubahan Lot Bahan</label><textarea id="feIssue" placeholder="Mis: Pigmen kurang larut, bintik hitam di coating, bahan baku lot baru...">${esc(e?e.issue:'')}</textarea></div>
+    <div class="field"><label>🖨️ Penambahan / Treatment di Printing (gram / kg)</label><textarea id="fePrint" placeholder="Mis: Di Printing ditambah +100 gr pigmen hijau untuk mengejar sampel QC...">${esc(e?e.printingAdjust:'')}</textarea></div>
+    <div class="field"><label>Penanggulangan / Poin Perhatian Next Batch</label><textarea id="feSol" placeholder="Apa yang harus dilakukan jika warna/obat ini jalan lagi nanti?">${esc(e?e.solution:'')}</textarea></div>
+    <div class="field"><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="fePin" ${(!e||e.pinned)?'checked':''} style="width:18px;height:18px"> Pin sebagai Poin Wajib Diperhatikan (muncul peringatan otomatis)</label></div>
+    <div class="field"><label>Lampirkan Foto (Opsional, Kompres Otomatis)</label><input type="file" accept="image/*" onchange="handleModalPhoto(this,'fePhotoPrev')"><div id="fePhotoPrev">${_tempPhoto?`<img src="${_tempPhoto}" class="thumb" style="margin-top:6px">`:''}</div></div>
+  `, `<button class="btn btn-soft" onclick="closeModal()">Batal</button><button class="btn btn-primary" onclick="saveFolderEntry('${fid}','${eid||''}')">Simpan Catatan</button>`);
+};
+window.saveFolderEntry = function(fid, eid){
+  const f = STATE.folders.find(x=>x.id===fid);
+  if(!f) return;
+  const obj = {
+    date: document.getElementById('feDate').value || todayISO(),
+    time: document.getElementById('feTime').value || nowTime(),
+    accBy: document.getElementById('feAcc').value.trim(),
+    issue: document.getElementById('feIssue').value.trim(),
+    printingAdjust: document.getElementById('fePrint').value.trim(),
+    solution: document.getElementById('feSol').value.trim(),
+    pinned: document.getElementById('fePin').checked,
+    photo: _tempPhoto
+  };
+  if(!obj.issue && !obj.printingAdjust && !obj.solution){ toast('Isi minimal satu kolom catatan'); return; }
+  if(eid){
+    const ex = f.entries.find(x=>x.id===eid);
+    if(ex) Object.assign(ex, obj);
+  } else {
+    f.entries.unshift(Object.assign({id:uid('en')}, obj));
+  }
+  saveState('Catatan '+f.title, (obj.printingAdjust||obj.issue||obj.solution).slice(0,50));
+  closeModal(); render(); toast('Catatan tersimpan di folder!');
+};
+window.togglePinEntry = function(fid, eid){
+  const f = STATE.folders.find(x=>x.id===fid);
+  const e = f && f.entries.find(x=>x.id===eid);
+  if(e){ e.pinned = !e.pinned; saveState(); render(); }
+};
+window.deleteFolderEntry = function(fid, eid){
+  const f = STATE.folders.find(x=>x.id===fid);
+  if(f){ f.entries = f.entries.filter(x=>x.id!==eid); saveState(); render(); }
+};
+
+// 8. Ide & Pengajuan
+window.openIdeaModal = function(editId){
+  const it = editId ? STATE.ideas.find(x=>x.id===editId) : null;
+  _tempPhoto = it ? (it.photo||'') : '';
+  showModal(it?'Edit Ide / Pengajuan':'Catat Ide, Masukan / Pengajuan', `
+    <input type="hidden" id="idEdit" value="${it?it.id:''}">
+    <div class="grid-2">
+      <div class="field"><label>Kategori</label>
+        <select id="idCat">${['Pengajuan Alat','Perbaikan Sistem','Masukan Operator','Terobosan / Improve'].map(c=>`<option ${it&&it.cat===c?'selected':''}>${c}</option>`).join('')}</select>
+      </div>
+      <div class="field"><label>Status</label>
+        <select id="idStat">${['Draft Ide','Diajukan','Proses','Disetujui / Selesai'].map(c=>`<option ${it&&it.status===c?'selected':''}>${c}</option>`).join('')}</select>
+      </div>
+    </div>
+    <div class="field"><label>Judul Ide / Pengajuan</label><input id="idTitle" value="${esc(it?it.title:'')}" placeholder="Mis: Pengajuan tambahan 5 tong kosong / Perbaikan monyl"></div>
+    <div class="field"><label>Manfaat / Dampak ke Target</label><input id="idImpact" value="${esc(it?it.impact:'')}" placeholder="Mis: Menghemat waktu tunggu 1 jam per shift"></div>
+    <div class="field"><label>Detail / Catatan</label><textarea id="idNote">${esc(it?it.note:'')}</textarea></div>
+    <div class="field"><label>Foto Lapangan (Opsional)</label><input type="file" accept="image/*" onchange="handleModalPhoto(this,'idPhotoPrev')"><div id="idPhotoPrev">${_tempPhoto?`<img src="${_tempPhoto}" class="thumb" style="margin-top:6px">`:''}</div></div>
+  `, `<button class="btn btn-soft" onclick="closeModal()">Batal</button><button class="btn btn-primary" onclick="saveIdea()">Simpan</button>`);
+};
+window.saveIdea = function(){
+  const id = document.getElementById('idEdit').value;
+  const title = document.getElementById('idTitle').value.trim();
+  if(!title){ toast('Judul wajib diisi'); return; }
+  const obj = {
+    date: todayISO(),
+    cat: document.getElementById('idCat').value,
+    status: document.getElementById('idStat').value,
+    title,
+    impact: document.getElementById('idImpact').value.trim(),
+    note: document.getElementById('idNote').value.trim(),
+    photo: _tempPhoto
+  };
+  if(id){
+    const ex = STATE.ideas.find(x=>x.id===id);
+    if(ex) Object.assign(ex, obj);
+  } else {
+    STATE.ideas.unshift(Object.assign({id:uid('id')}, obj));
+  }
+  saveState('Ide/Pengajuan', title); closeModal(); render();
+};
+window.deleteIdea = function(id){
+  STATE.ideas = STATE.ideas.filter(x=>x.id!==id);
+  saveState(); render();
+};
+
+// 9. Header Modals: Audit & Settings
+window.openAuditModal = function(){
+  showModal('🕒 Riwayat Aktivitas (Audit Trail)', `
+    ${STATE.audit.length ? STATE.audit.slice(0,40).map(a=>`<div style="padding:7px 0;border-bottom:1px solid #f1f5f9">
+      <div class="flex-between"><b class="small">${esc(a.action)}</b><span class="muted">${esc(a.ts)}</span></div>
+      ${a.detail?`<div class="muted">${esc(a.detail)}</div>`:''}
+    </div>`).join('') : '<div class="empty-box">Belum ada riwayat.</div>'}
+  `);
+};
+
+window.openSettingsModal = function(){
+  const s = STATE.settings;
+  showModal('⚙️ Pengaturan, PWA & Backup Data', `
+    <div class="alert ${UI.swActive?'alert-ok':'alert-info'}">
+      <b>Status Offline Cache (PWA):</b> ${UI.swActive ? 'AKTIF (Siap buka dalam Mode Pesawat)' : 'Mode Web Lokal (Upload index.html + sw.js + manifest.json ke Vercel lalu buka sekali online)'}
+      <div style="margin-top:6px"><button class="btn btn-soft btn-xs" onclick="copySwCode()">📋 Salin Kode sw.js</button></div>
+    </div>
+    <div class="field"><label>Nama Perusahaan (Kop PDF)</label><input id="stComp" value="${esc(s.company)}"></div>
+    <div class="grid-2">
+      <div class="field"><label>Nama Leader</label><input id="stLead" value="${esc(s.leader)}"></div>
+      <div class="field"><label>Nama Atasan (TTD PDF)</label><input id="stSup" value="${esc(s.superior)}"></div>
+    </div>
+    <div class="grid-3">
+      <div class="field"><label>Target Harian (m)</label><input type="number" id="stTH" value="${s.targetHarian}"></div>
+      <div class="field"><label>Target Manajer (m)</label><input type="number" id="stTM" value="${s.targetManajer}"></div>
+      <div class="field"><label>Kg / 1 Sak Resin</label><input type="number" id="stBag" value="${s.resinBagKg}"></div>
+    </div>
+    <button class="btn btn-primary btn-block" onclick="saveSettings()" style="margin-bottom:14px">Simpan Pengaturan</button>
+    <div class="section-label">Backup, Restore & Reset</div>
+    <div class="grid-2">
+      <button class="btn btn-soft-green btn-sm" onclick="exportBackupJSON()">⬇️ Export Backup (.json)</button>
+      <label class="btn btn-soft-blue btn-sm" style="margin:0;cursor:pointer">⬆️ Restore (.json)<input type="file" accept=".json" style="display:none" onchange="importBackupJSON(this)"></label>
+      <button class="btn btn-soft-amber btn-sm" onclick="wipeSampleData()">🧹 Kosongkan Data Contoh</button>
+      <button class="btn btn-soft-red btn-sm" onclick="resetToSample()">↺ Reset Data Contoh</button>
+    </div>
+  `);
+};
+window.copySwCode = function(){ copyText(SW_SOURCE, 'Kode sw.js berhasil disalin!'); };
+window.saveSettings = function(){
+  STATE.settings.company = document.getElementById('stComp').value.trim() || 'PT KHARISMA ABADI SENTOSA';
+  STATE.settings.leader = document.getElementById('stLead').value.trim() || 'Rizal';
+  STATE.settings.superior = document.getElementById('stSup').value.trim() || 'Atasan';
+  STATE.settings.targetHarian = Number(document.getElementById('stTH').value)||9000;
+  STATE.settings.targetManajer = Number(document.getElementById('stTM').value)||10000;
+  STATE.settings.resinBagKg = Number(document.getElementById('stBag').value)||25;
+  saveState('Pengaturan', 'Target ' + STATE.settings.targetHarian + ' m');
+  closeModal(); render(); toast('Pengaturan disimpan!');
+};
+window.exportBackupJSON = function(){
+  const blob = new Blob([JSON.stringify(STATE, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'Backup-Mixing-KAS-' + todayISO() + '.json';
+  document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(url); document.body.removeChild(a); }, 1200);
+  toast('File backup .json diunduh!');
+};
+window.importBackupJSON = function(input){
+  const f = input.files && input.files[0];
+  if(!f) return;
+  const r = new FileReader();
+  r.onload = function(ev){
+    try{
+      STATE = normalizeState(JSON.parse(ev.target.result));
+      saveState('Restore Backup', f.name);
+      closeModal(); render(); toast('Data backup berhasil dipulihkan!');
+    }catch(e){ toast('File backup tidak valid!'); }
+  };
+  r.readAsText(f);
+};
+window.wipeSampleData = function(){
+  if(!confirm('Kosongkan semua data contoh (KIP, rekap, folder, ide) dan sisakan daftar stok, DO, & formula untuk mulai data asli pabrik?')) return;
+  const keepSettings = Object.assign({}, STATE.settings);
+  STATE = createSeedState(true);
+  STATE.settings = keepSettings;
+  saveState('Mulai Data Asli', 'Data contoh dikosongkan');
+  closeModal(); render(); toast('Data contoh dibersihkan! Siap dipakai di pabrik.');
+};
+window.resetToSample = function(){
+  if(!confirm('Reset seluruh aplikasi kembali ke data contoh awal?')) return;
+  STATE = createSeedState(false);
+  saveState('Reset Contoh', 'Kembali ke data contoh');
+  closeModal(); render();
+};
+
+// ===== PDF EXPORTS (100% OFFLINE) =====
+window.exportChartPDF = function(){
+  const dates = getPeriodDates();
+  const stats = dates.map(d=>getDayStats(d));
+  const pdf = new OfflinePDF('LAPORAN PENCAPAIAN & EVALUASI MIXING', getPeriodLabel());
+
+  // Render high-res chart offscreen
+  const off = document.createElement('canvas');
+  drawAchievementChart(off, dates, true);
+  const jpeg = off.toDataURL('image/jpeg', 0.92);
+
+  const totalM = stats.reduce((a,s)=>a+s.meter,0);
+  const totalKg = stats.reduce((a,s)=>a+s.kg,0);
+  const active = stats.filter(s=>s.meter>0).length;
+  const avgM = active ? Math.round(totalM/active) : 0;
+  const tHar = STATE.settings.targetHarian;
+  const hitDays = stats.filter(s=>s.meter>=tHar).length;
+
+  pdf.section('1. RINGKASAN & GRAFIK PENCAPAIAN (' + getPeriodLabel() + ')');
+  pdf.text('Target Harian: ' + fmtNum(tHar,0) + ' m | Target Manajer: ' + fmtNum(STATE.settings.targetManajer,0) + ' m | Hari Tercapai: ' + hitDays + ' dari ' + active + ' hari kerja.', 9, true);
+  pdf.text('Total Pencapaian: ' + fmtNum(totalM,0) + ' meter (' + fmtNum(totalKg,0) + ' kg obat) | Rata-rata Harian: ' + fmtNum(avgM,0) + ' meter/hari.', 9, false);
+  pdf.addJpegDataUrl(jpeg, 523, 210);
+
+  pdf.section('2. RINCIAN HARIAN & ANALISIS TROUBLE / KELANCARAN');
+  const rows = stats.map(s => [
+    fmtDateID(s.iso),
+    fmtNum(s.meter,0) + ' m',
+    fmtNum(s.kg,0) + ' kg',
+    s.meter >= STATE.settings.targetManajer ? 'Tembus Manajer' : (s.meter >= tHar ? 'Tercapai' : (s.meter>0 ? 'Kurang ' + fmtNum(tHar-s.meter,0) : '-')),
+    s.troubles.length ? s.troubles.join('; ') : (s.meter>0 ? 'Berjalan lancar' : '-')
+  ]);
+  pdf.table(['Tanggal','Meteran','Obat (kg)','Status Target','Analisis Trouble / Kelancaran'], rows, [76, 64, 58, 88, 237.28]);
+  pdf.signature();
+  pdf.save('Laporan-Grafik-Mixing-' + todayISO() + '.pdf');
+};
+
+window.exportKipPDF = function(){
+  const list = STATE.kips.filter(k => !UI.kipDate || k.date === UI.kipDate);
+  const pdf = new OfflinePDF('REKAP ORDER KIP & PROGRES COLORING', UI.kipDate ? fmtDateID(UI.kipDate) : 'Semua Tanggal');
+  pdf.section('DAFTAR ORDER KIP (' + list.length + ' Order)');
+  const rows = list.map(k => {
+    const t = k.times||{};
+    return [
+      k.noKip + '\n' + fmtShortDate(k.date),
+      k.desain + ' - ' + k.warna,
+      fmtNum(k.meter,0) + ' m',
+      'S:' + k.skinKg + ' (' + (k.skinSourceName||'-') + ')\nB:' + k.baseKg + ' (' + (k.baseSourceName||'-') + ')',
+      k.status + (k.trouble ? '\n[' + k.trouble + ']' : ''),
+      'T:'+(t.turun||'-')+' C:'+(t.coloring||'-')+'\nA:'+(t.acc||'-')+' K:'+(t.kirim||'-')
+    ];
+  });
+  pdf.table(['No KIP','Desain & Warna','Meter','Skin & Base (kg)','Status / Kendala','Jejak Jam'], rows, [72, 100, 48, 120, 88, 95.28]);
+  pdf.signature();
+  pdf.save('Rekap-KIP-Mixing-' + todayISO() + '.pdf');
+};
+
+window.exportStokSisaPDF = function(){
+  const pdf = new OfflinePDF('LAPORAN STOK UNCOLOR, LEM & OBAT SISA', fmtDateID(todayISO()));
+  pdf.section('1. STOK UNCOLOR / SOL & LEM');
+  pdf.table(['Nama Obat','Kategori','Stok (kg)','Min (kg)','Rencana (+kg)','Status'],
+    STATE.stocks.map(s=>[s.name, s.category+' ('+s.layer+')', fmtNum(s.kg,0), fmtNum(s.minKg,0), s.planKg?fmtNum(s.planKg,0):'-', s.kg<=0?'KOSONG':(s.kg<=s.minKg?'MENIPIS':'AMAN')]),
+    [130, 95, 70, 65, 80, 83.28]
+  );
+  pdf.section('2. STOK OBAT SISA COATING');
+  pdf.table(['Warna / Jenis','Layer','Formula Asal','Berat (kg)','Lokasi','Catatan'],
+    STATE.sisaStocks.length ? STATE.sisaStocks.map(s=>[s.warna, s.layer, s.formula||'-', fmtNum(s.kg,0), s.lokasi||'-', s.note||'-']) : [['Tidak ada data','-','-','-','-','-']],
+    [120, 50, 90, 60, 70, 133.28]
+  );
+  pdf.signature();
+  pdf.save('Stok-Mixing-KAS-' + todayISO() + '.pdf');
+};
+
+window.exportDOPDF = function(){
+  const pdf = new OfflinePDF('CEKLIST DO BAHAN BAKU PAGI', fmtDateID(todayISO()));
+  pdf.section('DAFTAR CEKLIST SERBUK & CAIRAN');
+  pdf.table(['Nama Bahan Baku','Jenis','Status','Keterangan Kebutuhan DO'],
+    STATE.doItems.map(i=>[i.name, i.type, i.status, i.qtyNote||'-']),
+    [180, 75, 85, 183.28]
+  );
+  pdf.signature();
+  pdf.save('Ceklist-DO-Mixing-' + todayISO() + '.pdf');
+};
+
+window.exportFormulaPDF = function(){
+  const f = STATE.formulas.find(x=>x.id===UI.calcFormulaId);
+  if(!f) return;
+  const c = computeFormulaRows(f);
+  const pdf = new OfflinePDF('LEMBAR TAKARAN BATCH FORMULA', f.name);
+  pdf.section('SPESIFIKASI BATCH');
+  pdf.text('Formula: ' + f.name + ' (' + f.category + ' | Basis: ' + f.mode + ')', 9.5, true);
+  pdf.text('Estimasi Total Obat Jadi: ' + fmtNum(c.targetTotalKg,2) + ' kg | Total PHR: ' + fmtNum(c.totalPHR,2), 9.5, false);
+  if(f.note) pdf.text('Catatan: ' + f.note, 9, false);
+  pdf.table(['No','Nama Bahan','PHR','Persen (%)','Berat (kg)','Berat (gram)'],
+    c.rows.map((r,i)=>[i+1, r.name + (r.isResin?' [RESIN]':''), fmtNum(r.phr,2), fmtNum(r.pct,2)+'%', fmtNum(r.kg,2), fmtNum(r.gr,0)]),
+    [35, 200, 70, 70, 74, 74.28]
+  );
+  pdf.signature();
+  pdf.save('Takaran-' + f.name.replace(/[^a-zA-Z0-9]+/g,'-') + '.pdf');
+};
+
+window.exportFolderPDF = function(fid){
+  const f = STATE.folders.find(x=>x.id===fid);
+  if(!f) return;
+  const pdf = new OfflinePDF('BUKU WARNA & RIWAYAT BATCH', f.title + ' (' + f.category + ')');
+  pdf.section('CATATAN KRONOLOGIS: ' + f.title);
+  (f.entries||[]).forEach((e, idx)=>{
+    pdf.text((idx+1) + '. Tanggal ' + fmtDateID(e.date) + ' Jam ' + e.time + (e.accBy?' | ACC: '+e.accBy:'') + (e.pinned?' [WAJIB DIPERHATIKAN]':''), 9.5, true);
+    if(e.issue) pdf.text('Kejadian/Kendala: ' + e.issue, 9, false, 10);
+    if(e.printingAdjust) pdf.text('Feedback / Penambahan di Printing: ' + e.printingAdjust, 9, true, 10);
+    if(e.solution) pdf.text('Penanggulangan / Acuan Next Batch: ' + e.solution, 9, false, 10);
+    if(e.photo) pdf.addJpegDataUrl(e.photo, 220, 150);
+    pdf.y -= 5;
+  });
+  pdf.signature();
+  pdf.save('Buku-Warna-' + f.title.replace(/[^a-zA-Z0-9]+/g,'-') + '.pdf');
+};
+
+window.exportIdeasPDF = function(){
+  const pdf = new OfflinePDF('LAPORAN PENGAJUAN ALAT, MASUKAN & TEROBOSAN', fmtDateID(todayISO()));
+  pdf.section('DAFTAR IDE, MASUKAN OPERATOR & PENGAJUAN ATASAN');
+  pdf.table(['Tanggal','Kategori','Judul Pengajuan / Ide','Status','Manfaat & Catatan'],
+    STATE.ideas.length ? STATE.ideas.map(i=>[fmtShortDate(i.date), i.cat, i.title, i.status, (i.impact?i.impact+'. ':'')+(i.note||'')]) : [['-','-','Belum ada data','-','-']],
+    [55, 92, 130, 76, 170.28]
+  );
+  STATE.ideas.filter(i=>i.photo).forEach(i=>{
+    pdf.text('Lampiran Foto: ' + i.title, 9, true);
+    pdf.addJpegDataUrl(i.photo, 220, 150);
+  });
+  pdf.signature();
+  pdf.save('Pengajuan-Improve-Mixing-' + todayISO() + '.pdf');
+};
+
+// ===== INSTANT SYNCHRONOUS BOOT =====
+render();
+})();
+</script>
+</body>
+</html>
