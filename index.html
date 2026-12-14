@@ -214,21 +214,49 @@ const STORE_KEY = 'kas_mixing_leader_v5';
 const IDB_NAME = 'KAS_Mixing_Offline_DB';
 const IDB_STORE = 'appstate';
 
-const SW_SOURCE = `// Service Worker - Leader Mixing Control PT Kharisma Abadi Sentosa
-const CACHE_NAME = 'kas-mixing-control-v5';
-const PRECACHE_URLS = ['./', './index.html', './manifest.json'];
-self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(PRECACHE_URLS)).then(() => self.skipWaiting()));
+const SW_SOURCE = `// Service Worker - Leader Mixing Control PT Kharisma Abadi Sentosa (v5.6)
+const CACHE_NAME = 'kas-mixing-control-v11';
+const PRECACHE_URLS = [
+  './',
+  './index.html',
+  './manifest.json'
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.addAll(PRECACHE_URLS))
+      .then(() => self.skipWaiting())
+  );
 });
-self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(
+        keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
+      )
+    ).then(() => self.clients.claim())
+  );
 });
-self.addEventListener('fetch', (e) => {
-  if (e.request.method !== 'GET') return;
-  e.respondWith(fetch(e.request).then((r) => {
-    if (r && r.status === 200) { const cl = r.clone(); caches.open(CACHE_NAME).then((c) => c.put(e.request, cl)); }
-    return r;
-  }).catch(() => caches.match(e.request).then((c) => c || caches.match('./index.html'))));
+
+self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
+  if (!event.request.url.startsWith('http')) return;
+  event.respondWith(
+    fetch(event.request)
+      .then((response) => {
+        if (response && response.status === 200 && response.type === 'basic') {
+          const clone = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+        }
+        return response;
+      })
+      .catch(() =>
+        caches.match(event.request, {ignoreSearch: true})
+          .then((cached) => cached || caches.match('./index.html') || caches.match('./'))
+      )
+  );
 });`;
 
 // ===== DATE & HELPERS =====
@@ -257,6 +285,27 @@ function fmtShortDate(iso){
   if(!iso) return '-';
   const p = String(iso).split('-');
   return p.length===3 ? p[2]+'/'+p[1] : iso;
+}
+function diffMinutes(tStart, tEnd){
+  if(!tStart || !tEnd) return null;
+  const a = String(tStart).split(':').map(Number);
+  const b = String(tEnd).split(':').map(Number);
+  if(a.length < 2 || b.length < 2 || isNaN(a[0]) || isNaN(b[0])) return null;
+  let m = (b[0]*60 + b[1]) - (a[0]*60 + a[1]);
+  if(m < 0) m += 24*60; // lintas tengah malam shift 2
+  return m;
+}
+function fmtDuration(mins){
+  if(mins == null || mins < 0) return '';
+  if(mins < 60) return mins + ' mnt';
+  const j = Math.floor(mins/60), r = mins % 60;
+  return r ? (j + ' jam ' + r + ' mnt') : (j + ' jam');
+}
+function getStorageUsageKB(){
+  try{
+    const raw = localStorage.getItem(STORE_KEY) || '';
+    return Math.round((raw.length * 2) / 1024);
+  }catch(e){ return 0; }
 }
 function fmtNum(n, dec){
   const v = Number(n) || 0;
@@ -304,7 +353,7 @@ function compressImageFile(file, cb){
       ctx.drawImage(img,0,0,w,h);
       cb(cv.toDataURL('image/jpeg', 0.72));
     };
-    img.onerror = function(){ cb(''); };
+    img.onerror = function(){ toast('Foto gagal dibaca. Gunakan format JPG/PNG.'); cb(''); };
     img.src = ev.target.result;
   };
   reader.readAsDataURL(file);
@@ -426,7 +475,7 @@ function createSeedState(emptyMode){
         id:'kip_2', date:t0, noKip:'KIP-2612-02', desain:'Pegasus', warna:'Blue', meter:2400,
         skinKg:220, skinSourceType:'Uncolor', skinSourceId:'stk_cor_skin', skinSourceName:'Corona Skin',
         baseKg:300, baseSourceType:'Uncolor', baseSourceId:'stk_cor_base', baseSourceName:'Corona Base',
-        status:'Tunggu ACC', trouble:'Pigmen Baru / Adjust',
+        status:'Tunggu ACC', trouble:'Pigmen Baru / Adjust', troubleHistory:[{stage:'Tunggu ACC', time:'09:50', text:'Pigmen Baru / Adjust'}],
         times:{turun:'09:30', coloring:'09:45', acc:'', filtering:'', kirim:''},
         accBy:'', note:'Cek kelarutan pigmen biru baru.'
       },
@@ -434,7 +483,7 @@ function createSeedState(emptyMode){
         id:'kip_3', date:t0, noKip:'KIP-2612-03', desain:'Hammer', warna:'Hitam', meter:3500,
         skinKg:180, skinSourceType:'Sisa', skinSourceId:'sisa_1', skinSourceName:'Sisa Campur (Skin)',
         baseKg:420, baseSourceType:'Uncolor', baseSourceId:'stk_cor_base', baseSourceName:'Corona Base',
-        status:'Filtering', trouble:'Tunggu Tong',
+        status:'Filtering', trouble:'Tunggu Tong', troubleHistory:[{stage:'Filtering', time:'11:20', text:'Tunggu Tong'}],
         times:{turun:'10:15', coloring:'10:30', acc:'11:05', filtering:'11:20', kirim:''},
         accBy:'Rizal', note:'Pakai obat sisa campur, hemat uncolor baru.'
       }
@@ -509,17 +558,23 @@ function normalizeState(raw){
   ['briefingNotes','shift2Jobs','kips','stocks','lemDispatches','sisaStocks','doItems','formulas','folders','ideas','audit'].forEach(k=>{
     if(!Array.isArray(s[k])) s[k] = base[k];
   });
+  s.folders.forEach(f=>{ if(!Array.isArray(f.entries)) f.entries = []; f.title = String(f.title||'Tanpa Nama'); });
+  s.formulas.forEach(f=>{ if(!Array.isArray(f.items)) f.items = []; });
+  s.kips.forEach(k=>{ if(!k.times || typeof k.times !== 'object') k.times = {turun:'',coloring:'',acc:'',filtering:'',kirim:''}; if(typeof k.stockDeducted !== 'boolean') k.stockDeducted = true; if(!Array.isArray(k.troubleHistory)) k.troubleHistory = k.trouble ? [{stage:k.status||'Proses', time:(k.times&&(k.times.filtering||k.times.coloring||k.times.turun))||'', text:k.trouble}] : []; });
+  s.stocks.forEach(st=>{ st.name = String(st.name||'Obat'); });
   return s;
 }
 
+let _loadedFromLS = false;
 function loadInitialState(){
   try{
     const raw = localStorage.getItem(STORE_KEY);
-    if(raw) return normalizeState(JSON.parse(raw));
+    if(raw){
+      _loadedFromLS = true;
+      return normalizeState(JSON.parse(raw));
+    }
   }catch(e){}
-  const seed = createSeedState(false);
-  try{ localStorage.setItem(STORE_KEY, JSON.stringify(seed)); }catch(e){}
-  return seed;
+  return createSeedState(false);
 }
 
 let STATE = loadInitialState();
@@ -528,6 +583,7 @@ let UI = {
   dapurSub: 'stok',
   kipFilter: 'ALL',
   kipDate: todayISO(),
+  kipSearch: '',
   chartPeriod: '7d',
   chartMonth: todayISO().slice(0,7),
   warnaCat: 'ALL',
@@ -541,7 +597,7 @@ let UI = {
   calcResinInputType: 'SAK', // SAK or KG
   calcResinKg: 250,
   ideFilter: 'ALL',
-  swActive: false
+  swActive: !!(navigator.serviceWorker && navigator.serviceWorker.controller)
 };
 
 function syncIDB(data){
@@ -576,44 +632,98 @@ function saveState(auditAction, auditDetail){
   updateHeaderBadges();
 }
 
-// Background check IDB if localStorage was wiped
+// Background check IDB if localStorage was wiped (now genuinely runs when LS is empty!)
 (function checkIDBFallback(){
-  if(!window.indexedDB) return;
+  if(_loadedFromLS) return;
+  const persistSeed = () => {
+    try{ if(!localStorage.getItem(STORE_KEY)) localStorage.setItem(STORE_KEY, JSON.stringify(STATE)); }catch(e){}
+  };
+  if(!window.indexedDB){ persistSeed(); return; }
   try{
-    const hasLS = !!localStorage.getItem(STORE_KEY);
-    if(hasLS) return;
     const req = indexedDB.open(IDB_NAME, 1);
-    req.onsuccess = function(e){
+    req.onupgradeneeded = function(e){
       const db = e.target.result;
-      if(!db.objectStoreNames.contains(IDB_STORE)) return;
-      const tx = db.transaction(IDB_STORE, 'readonly');
-      const g = tx.objectStore(IDB_STORE).get('main');
-      g.onsuccess = function(){
-        if(g.result){
-          STATE = normalizeState(g.result);
-          try{ localStorage.setItem(STORE_KEY, JSON.stringify(STATE)); }catch(err){}
-          render();
-        }
-      };
+      if(!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
     };
-  }catch(e){}
+    req.onsuccess = function(e){
+      try{
+        const db = e.target.result;
+        if(!db.objectStoreNames.contains(IDB_STORE)){ persistSeed(); return; }
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const g = tx.objectStore(IDB_STORE).get('main');
+        g.onsuccess = function(){
+          if(g.result){
+            STATE = normalizeState(g.result);
+            UI.calcFormulaId = STATE.formulas[0] ? STATE.formulas[0].id : null;
+            try{ localStorage.setItem(STORE_KEY, JSON.stringify(STATE)); }catch(err){}
+            render();
+            toast('Data dipulihkan otomatis dari cadangan offline HP!');
+          } else {
+            persistSeed();
+          }
+        };
+        g.onerror = persistSeed;
+      }catch(err){ persistSeed(); }
+    };
+    req.onerror = persistSeed;
+  }catch(e){ persistSeed(); }
 })();
 
-// Register Service Worker
+// Register Service Worker & detect seamless updates
+let _swReg = null;
 if('serviceWorker' in navigator){
+  const _hadSwCtrl = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', function(){
+    UI.swActive = true;
+    if(_hadSwCtrl) toast('Pembaruan aplikasi siap! Tutup & buka ulang untuk memakai versi terbaru.');
+  });
   window.addEventListener('load', function(){
     navigator.serviceWorker.register('./sw.js').then(function(reg){
+      _swReg = reg;
       UI.swActive = !!(reg.active || reg.installing || reg.waiting);
+      if(reg.update) reg.update().catch(function(){});
     }).catch(function(){ UI.swActive = false; });
   });
 }
+// Redraw chart cleanly on phone rotation / window resize
+let _resizeT = null;
+window.addEventListener('resize', function(){
+  clearTimeout(_resizeT);
+  _resizeT = setTimeout(function(){
+    if(UI.tab === 'briefing'){
+      const cv = document.getElementById('briefChart');
+      if(cv) drawAchievementChart(cv, getPeriodDates(), false);
+    }
+  }, 180);
+});
+// Close modal or lightbox on Escape key
+document.addEventListener('keydown', function(e){
+  if(e.key === 'Escape'){ closeLightbox(); closeModal(); }
+});
 
 // ===== BUSINESS LOGIC HELPERS =====
 function getDayStats(iso){
-  const kipsDone = STATE.kips.filter(k => k.date === iso && k.status === 'Kirim Coating');
+  const dayKips = STATE.kips.filter(k => k.date === iso);
+  const kipsDone = dayKips.filter(k => k.status === 'Kirim Coating');
   const kipMeter = kipsDone.reduce((a,k)=>a+(Number(k.meter)||0), 0);
   const kipKg = kipsDone.reduce((a,k)=>a+(Number(k.skinKg)||0)+(Number(k.baseKg)||0), 0);
-  const kipsTrouble = STATE.kips.filter(k => k.date === iso && k.trouble).map(k => k.noKip+': '+k.trouble);
+  const kipsTrouble = [];
+  const troubleTags = [];
+  dayKips.forEach(k => {
+    const seen = {};
+    const hist = Array.isArray(k.troubleHistory) ? k.troubleHistory : [];
+    hist.forEach(h => {
+      const txt = (h && h.text) ? String(h.text).trim() : '';
+      if(!txt || seen[txt.toLowerCase()]) return;
+      seen[txt.toLowerCase()] = true;
+      kipsTrouble.push(k.noKip + ' (' + (h.stage||'Proses') + '): ' + txt);
+      troubleTags.push(txt);
+    });
+    if(k.trouble && !seen[String(k.trouble).trim().toLowerCase()]){
+      kipsTrouble.push(k.noKip + ' (' + k.status + '): ' + k.trouble);
+      troubleTags.push(String(k.trouble).trim());
+    }
+  });
   const rec = STATE.dailyRecaps[iso];
   let meter = kipMeter, kg = kipKg, source = 'Otomatis KIP';
   if(rec && rec.mode === 'manual'){
@@ -629,7 +739,27 @@ function getDayStats(iso){
   const detail = rec ? (rec.detail||'') : '';
   const allTroubles = kipsTrouble.slice();
   if(detail) allTroubles.push((statusNote?('['+statusNote+'] '):'') + detail);
-  return {iso, meter, kg, source, kipCount: kipsDone.length, statusNote, detail, troubles: allTroubles};
+  return {iso, meter, kg, source, kipCount: kipsDone.length, statusNote, detail, troubles: allTroubles, troubleTags};
+}
+
+function getTroublePareto(periodStats){
+  const counts = {};
+  periodStats.forEach(s => {
+    (s.troubleTags || []).forEach(tag => {
+      const key = tag.trim();
+      if(key) counts[key] = (counts[key]||0) + 1;
+    });
+    if(s.statusNote === 'Trouble' && s.detail){
+      const dl = s.detail.toLowerCase();
+      if(dl.includes('tong') || dl.includes('tangki')) counts['Tunggu Tong / Tangki'] = (counts['Tunggu Tong / Tangki']||0) + 1;
+      else if(dl.includes('monyl') || dl.includes('saring')) counts['Monyl / Saringan'] = (counts['Monyl / Saringan']||0) + 1;
+      else if(dl.includes('adjust') || dl.includes('warna') || dl.includes('pigmen')) counts['Adjust Warna / Pigmen'] = (counts['Adjust Warna / Pigmen']||0) + 1;
+      else if(dl.includes('do') || dl.includes('bahan')) counts['Bahan Baku / DO'] = (counts['Bahan Baku / DO']||0) + 1;
+      else if(dl.includes('shift 2') || dl.includes('coating')) counts['Shift 2 Ketarik Coating'] = (counts['Shift 2 Ketarik Coating']||0) + 1;
+      else counts['Kendala Lapangan Lain'] = (counts['Kendala Lapangan Lain']||0) + 1;
+    }
+  });
+  return Object.keys(counts).map(k => ({label: k, count: counts[k]})).sort((a,b)=>b.count - a.count);
 }
 
 function getPeriodDates(){
@@ -647,7 +777,8 @@ function getPeriodDates(){
       const d = new Date(); d.setDate(1); d.setMonth(d.getMonth()-1);
       ym = d.getFullYear() + '-' + pad2(d.getMonth()+1);
     }
-    const [y,m] = ym.split('-').map(Number);
+    let [y,m] = String(ym||'').split('-').map(Number);
+    if(!y || !m || m < 1 || m > 12){ const nd = new Date(); y = nd.getFullYear(); m = nd.getMonth()+1; }
     const daysInMonth = new Date(y, m, 0).getDate();
     const today = todayISO();
     for(let day=1; day<=daysInMonth; day++){
@@ -673,9 +804,9 @@ function countPinnedWarnings(){
 function findMatchingFolders(desain, warna, uncolorNames){
   const q1 = (desain||'').trim().toLowerCase();
   const q2 = (warna||'').trim().toLowerCase();
-  const uncs = (uncolorNames||[]).map(x=>(x||'').toLowerCase()).filter(Boolean);
+  const uncs = (uncolorNames||[]).map(x=>(x||'').trim().toLowerCase()).filter(u=>u.length>=2 && u!=='-');
   return STATE.folders.filter(f => {
-    const t = (f.title + ' ' + (f.subtitle||'')).toLowerCase();
+    const t = ((f.title||'') + ' ' + (f.subtitle||'')).toLowerCase();
     const hasEntries = f.entries && f.entries.length > 0;
     if(!hasEntries) return false;
     if(q2 && q2.length>=2 && t.includes(q2)) return true;
@@ -755,14 +886,17 @@ OfflinePDF.prototype.section = function(text){
 };
 OfflinePDF.prototype.text = function(str, size, bold, indent){
   size = size || 9; indent = indent || 0;
-  const maxChars = Math.floor((523 - indent) / (size * 0.52));
+  const maxChars = Math.max(10, Math.floor((523 - indent) / (size * 0.52)));
   const rawLines = String(str||'').split('\n');
   rawLines.forEach(rl => {
     const words = rl.split(' ');
     let line = '';
     const wrapped = [];
     words.forEach(w => {
-      if((line + ' ' + w).trim().length > maxChars){
+      if(w.length > maxChars){
+        if(line){ wrapped.push(line); line = ''; }
+        for(let ci=0; ci<w.length; ci+=maxChars) wrapped.push(w.slice(ci, ci+maxChars));
+      } else if((line + ' ' + w).trim().length > maxChars){
         if(line) wrapped.push(line);
         line = w;
       } else {
@@ -801,9 +935,12 @@ OfflinePDF.prototype.table = function(headers, rows, colWidths){
       str.split('\n').forEach(part=>{
         let cur = '';
         part.split(' ').forEach(w=>{
-          if((cur+' '+w).trim().length > mc){
+          if(w.length > mc){
+            if(cur){ out.push(cur); cur = ''; }
+            for(let wi=0; wi<w.length; wi+=mc) out.push(w.slice(wi, wi+mc));
+          } else if((cur+' '+w).trim().length > mc){
             if(cur) out.push(cur);
-            cur = w.length > mc ? w.slice(0, mc-1)+'-' : w;
+            cur = w;
           } else cur = (cur?cur+' ':'')+w;
         });
         out.push(cur);
@@ -838,17 +975,33 @@ OfflinePDF.prototype.addJpegDataUrl = function(dataUrl, drawW, drawH){
     const bin = atob(b64);
     const bytes = new Uint8Array(bin.length);
     for(let i=0;i<bin.length;i++) bytes[i] = bin.charCodeAt(i);
-    // Parse JPEG SOF0/SOF2 width & height
+    // Properly walk JPEG marker segments to read SOF0/SOF1/SOF2 dimensions
     let imgW = 600, imgH = 300;
-    for(let i=2; i<bytes.length-9; i++){
-      if(bytes[i]===0xFF && (bytes[i+1]===0xC0 || bytes[i+1]===0xC2)){
-        imgH = (bytes[i+5]<<8) | bytes[i+6];
-        imgW = (bytes[i+7]<<8) | bytes[i+8];
-        break;
+    if(bytes.length > 11 && bytes[0]===0xFF && bytes[1]===0xD8){
+      let pos = 2;
+      while(pos < bytes.length - 9){
+        if(bytes[pos] !== 0xFF){ pos++; continue; }
+        while(pos < bytes.length - 1 && bytes[pos+1] === 0xFF) pos++;
+        const marker = bytes[pos+1];
+        if(marker === 0xD9 || marker === 0xDA) break;
+        if((marker >= 0xC0 && marker <= 0xC3) || (marker >= 0xC5 && marker <= 0xC7) || (marker >= 0xC9 && marker <= 0xCB)){
+          imgH = (bytes[pos+5]<<8) | bytes[pos+6];
+          imgW = (bytes[pos+7]<<8) | bytes[pos+8];
+          break;
+        }
+        const segLen = (bytes[pos+2]<<8) | bytes[pos+3];
+        if(segLen < 2) break;
+        pos += 2 + segLen;
       }
     }
-    const w = drawW || 523;
-    const h = drawH || Math.round(w * (imgH / imgW));
+    if(!imgW || !imgH || imgW <= 0 || imgH <= 0){ imgW = 600; imgH = 300; }
+    let w = drawW || 523;
+    let h = drawH || Math.round(w * (imgH / imgW));
+    if(drawW && drawH && drawW < 500){
+      const ratio = Math.min(drawW / imgW, drawH / imgH);
+      w = Math.max(40, Math.round(imgW * ratio));
+      h = Math.max(40, Math.round(imgH * ratio));
+    }
     this._ensureSpace(h + 12);
     const name = 'Im' + (this.images.length + 1);
     this.images.push({name, bytes, w: imgW, h: imgH});
@@ -941,7 +1094,7 @@ OfflinePDF.prototype.save = function(filename){
   const a = document.createElement('a');
   a.href = url; a.download = filename || 'Laporan-Mixing.pdf';
   document.body.appendChild(a); a.click();
-  setTimeout(()=>{ URL.revokeObjectURL(url); document.body.removeChild(a); }, 1500);
+  setTimeout(()=>{ URL.revokeObjectURL(url); if(a.parentNode) a.parentNode.removeChild(a); }, 15000);
   toast('PDF berhasil dibuat: ' + a.download);
 };
 
@@ -960,8 +1113,8 @@ function drawAchievementChart(canvas, dates, isHighRes){
   ctx.fillRect(0,0,W,H);
 
   const stats = dates.map(d => getDayStats(d));
-  const tHar = Number(STATE.settings.targetHarian)||9000;
-  const tMan = Number(STATE.settings.targetManajer)||10000;
+  const tHar = Math.max(100, Number(STATE.settings.targetHarian)||9000);
+  const tMan = Math.max(100, Number(STATE.settings.targetManajer)||10000);
   const maxVal = Math.max(tMan * 1.15, ...stats.map(s=>s.meter), 1000);
 
   const padL = isHighRes ? 76 : 46;
@@ -1004,7 +1157,7 @@ function drawAchievementChart(canvas, dates, isHighRes){
     if(st.meter > 0 && (n <= 12 || isHighRes)){
       ctx.fillStyle = '#0f172a';
       ctx.textAlign = 'center';
-      ctx.font = 'bold ' + (isHighRes?12:9.5) + 'px Arial, sans-serif';
+      ctx.font = 'bold ' + (isHighRes?(n>15?9.5:12):9.5) + 'px Arial, sans-serif';
       ctx.fillText(st.meter>=1000 ? (st.meter/1000).toFixed(1)+'k' : st.meter, x + barW/2, Math.max(padT+10, y - 5));
     }
 
@@ -1018,8 +1171,8 @@ function drawAchievementChart(canvas, dates, isHighRes){
     }
   });
 
-  // Target Lines
-  function drawTarget(val, color, label){
+  // Target Lines (aligned left & right so labels never collide)
+  function drawTarget(val, color, label, alignRight){
     const y = padT + plotH - (val/maxVal)*plotH;
     ctx.save();
     ctx.setLineDash([6,4]);
@@ -1028,12 +1181,12 @@ function drawAchievementChart(canvas, dates, isHighRes){
     ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W-padR, y); ctx.stroke();
     ctx.restore();
     ctx.fillStyle = color;
-    ctx.textAlign = 'left';
+    ctx.textAlign = alignRight ? 'right' : 'left';
     ctx.font = 'bold ' + (isHighRes?13:9.5) + 'px Arial, sans-serif';
-    ctx.fillText(label, padL + 4, y - 4);
+    ctx.fillText(label, alignRight ? (W - padR - 4) : (padL + 4), y - 4);
   }
-  drawTarget(tHar, '#d97706', 'Target ' + fmtNum(tHar,0) + ' m');
-  drawTarget(tMan, '#059669', 'Manajer ' + fmtNum(tMan,0) + ' m');
+  drawTarget(tHar, '#d97706', 'Target ' + fmtNum(tHar,0) + ' m', false);
+  drawTarget(tMan, '#059669', 'Manajer ' + fmtNum(tMan,0) + ' m', true);
 
   // Legend bottom
   if(isHighRes){
@@ -1074,8 +1227,8 @@ function renderBriefing(){
   const t1 = offsetISO(-1);
   const st0 = getDayStats(t0);
   const st1 = getDayStats(t1);
-  const tHar = Number(STATE.settings.targetHarian)||9000;
-  const tMan = Number(STATE.settings.targetManajer)||10000;
+  const tHar = Math.max(100, Number(STATE.settings.targetHarian)||9000);
+  const tMan = Math.max(100, Number(STATE.settings.targetManajer)||10000);
   const pct1 = Math.min(100, Math.round((st1.meter / tHar)*100));
   const pct0 = Math.min(100, Math.round((st0.meter / tHar)*100));
 
@@ -1106,7 +1259,10 @@ function renderBriefing(){
         <div style="font-size:11px;color:#fbbf24;font-weight:800;letter-spacing:.5px">EVALUASI BRIEFING JAM 08.00</div>
         <div style="font-size:17px;font-weight:900;margin-top:2px">${fmtDateID(t0)}</div>
       </div>
-      <button class="btn btn-sm" style="background:rgba(255,255,255,.14);color:#fff" onclick="openRecapModal('${t1}')">✏️ Input Rekap Admin</button>
+      <div class="flex-row" style="gap:6px">
+        <button class="btn btn-xs" style="background:#059669;color:#fff" onclick="copyBriefingWA()" title="Salin ringkasan siap kirim ke atasan">📲 WA Atasan</button>
+        <button class="btn btn-xs" style="background:rgba(255,255,255,.16);color:#fff" onclick="openRecapModal('${t1}')">✏️ Rekap</button>
+      </div>
     </div>
     <div class="grid-2" style="margin-top:10px">
       <div style="background:rgba(255,255,255,.08);padding:10px;border-radius:11px;cursor:pointer" onclick="openRecapModal('${t1}')">
@@ -1119,11 +1275,71 @@ function renderBriefing(){
       <div style="background:rgba(255,255,255,.08);padding:10px;border-radius:11px;cursor:pointer" onclick="openRecapModal('${t0}')">
         <div style="font-size:11px;color:#cbd5e1;font-weight:700">HARI INI (${fmtShortDate(t0)})</div>
         <div style="font-size:20px;font-weight:900;color:${st0.meter>=tHar?'#34d399':'#60a5fa'};margin-top:2px">${fmtNum(st0.meter,0)} m</div>
-        <div style="font-size:11px;color:#cbd5e1">${fmtNum(st0.kg,0)} kg • ${st0.kipCount} KIP kirim</div>
+        <div style="font-size:11px;color:#cbd5e1">${fmtNum(st0.kg,0)} kg • ${st0.source==='Otomatis KIP' ? (st0.kipCount+' KIP kirim') : esc(st0.source)}</div>
         <div class="prog-wrap"><div class="prog-fill" style="width:${pct0}%;background:${st0.meter>=tHar?'#10b981':'#3b82f6'}"></div></div>
         <div style="font-size:10.5px;color:#94a3b8">Target Manajer: ${fmtNum(tMan,0)} m</div>
       </div>
     </div>
+  </div>`;
+
+  // Strip Pantauan Cepat: Stok Tipis, Wajib DO, & Planning Besok
+  const tNext = offsetISO(1);
+  const lowStocks = STATE.stocks.filter(s => (Number(s.kg)||0) <= (Number(s.minKg)||100));
+  const wajibDO = STATE.doItems.filter(i => i.status === 'Wajib DO');
+  const activeKips = STATE.kips.filter(k => k.date === t0 && k.status !== 'Kirim Coating');
+  const troubleKips = activeKips.filter(k => !!k.trouble);
+  const tomorrowKips = STATE.kips.filter(k => k.date === tNext);
+  const tmrMeter = tomorrowKips.reduce((a,k)=>a+(Number(k.meter)||0), 0);
+  const tmrNeedByUncolor = {};
+  tomorrowKips.forEach(k => {
+    if(k.stockDeducted) return; // sudah dipotong stoknya, jangan dihitung ganda!
+    if(k.skinSourceType==='Uncolor' && k.skinSourceId && Number(k.skinKg)>0){
+      tmrNeedByUncolor[k.skinSourceId] = (tmrNeedByUncolor[k.skinSourceId]||0) + Number(k.skinKg);
+    }
+    if(k.baseSourceType==='Uncolor' && k.baseSourceId && Number(k.baseKg)>0){
+      tmrNeedByUncolor[k.baseSourceId] = (tmrNeedByUncolor[k.baseSourceId]||0) + Number(k.baseKg);
+    }
+  });
+  const tmrShortages = Object.keys(tmrNeedByUncolor).map(sid => {
+    const st = STATE.stocks.find(x=>x.id===sid);
+    const need = tmrNeedByUncolor[sid];
+    const have = st ? (Number(st.kg)||0) : 0;
+    return {id: sid, name: st?st.name:'Uncolor', need, have, diff: have - need};
+  }).filter(x => x.diff < 0);
+
+  html += `<div class="grid-3" style="margin-bottom:12px">
+    <div class="stat-box" onclick="UI.tab='kip';UI.kipDate='${t0}';UI.kipFilter='${troubleKips.length?'Kendala':'ALL'}';render()">
+      <div class="stat-num" style="color:${troubleKips.length?'#dc2626':'#2563eb'}">${activeKips.length}</div>
+      <div class="stat-lbl">KIP Jalan${troubleKips.length?' ('+troubleKips.length+' ⚠️)':''}</div>
+    </div>
+    <div class="stat-box" onclick="UI.tab='dapur';UI.dapurSub='stok';render()">
+      <div class="stat-num" style="color:${lowStocks.length?'#d97706':'#059669'}">${lowStocks.length}</div>
+      <div class="stat-lbl">Stok Tipis/Habis</div>
+    </div>
+    <div class="stat-box" onclick="UI.tab='dapur';UI.dapurSub='do';render()">
+      <div class="stat-num" style="color:${wajibDO.length?'#dc2626':'#059669'}">${wajibDO.length}</div>
+      <div class="stat-lbl">Wajib DO Pagi</div>
+    </div>
+  </div>`;
+
+  // Kartu Planning Besok & Kesiapan Stok
+  html += `<div class="card" style="border-left:4px solid #7c3aed">
+    <div class="card-title" style="margin-bottom:6px">
+      <span>📅 Planning Besok (${fmtShortDate(tNext)})</span>
+      <div class="flex-row" style="gap:5px">
+        <button class="btn btn-soft btn-xs" onclick="UI.tab='kip';UI.kipDate='${tNext}';UI.kipFilter='ALL';render()">Lihat (${tomorrowKips.length})</button>
+        <button class="btn btn-primary btn-xs" onclick="openKipModal(null,'${tNext}')">+ Order Besok</button>
+      </div>
+    </div>
+    ${tomorrowKips.length ? `
+      <div class="small"><b>${tomorrowKips.length} Order KIP</b> • Total Target Coating: <b>${fmtNum(tmrMeter,0)} m</b></div>
+      <div class="muted" style="margin-top:3px">${tomorrowKips.slice(0,4).map(k=>esc(k.desain)+' '+esc(k.warna)+' ('+fmtNum(k.meter,0)+'m)').join(' • ')}${tomorrowKips.length>4?' ...':''}</div>
+      ${tmrShortages.length ? `<div class="alert alert-danger" style="padding:8px 10px;margin:7px 0 0">
+        <b>⚠️ Stok Kurang untuk Besok (Kasih Job Shift 2!):</b><br>
+        ${tmrShortages.map(sh=>'• '+esc(sh.name)+': butuh '+fmtNum(sh.need,0)+' kg, stok '+fmtNum(sh.have,0)+' kg (<b>kurang '+fmtNum(Math.abs(sh.diff),0)+' kg</b>)').join('<br>')}
+        <div style="margin-top:7px"><button class="btn btn-red btn-xs" onclick="pushShortagesToShift2()">+ Masukkan Semua ke Job Shift 2</button></div>
+      </div>` : `<div class="alert alert-ok" style="padding:6px 10px;margin:7px 0 0">✓ Stok Uncolor saat ini cukup untuk seluruh rencana KIP besok.</div>`}
+    ` : `<div class="muted">Belum ada rencana KIP besok. Input dari sekarang agar langsung kelihatan kebutuhan sol & job Shift 2.</div>`}
   </div>`;
 
   // Grafik Pencapaian & Export PDF
@@ -1184,7 +1400,10 @@ function renderBriefing(){
   html += `<div class="card">
     <div class="card-title">
       <span>🌙 Job List Shift 2 (Siang)</span>
-      <button class="btn btn-dark btn-xs" onclick="openShift2Modal()">+ Tugas Shift 2</button>
+      <div class="flex-row" style="gap:5px">
+        <button class="btn btn-soft-green btn-xs" onclick="copyShift2WA()">📲 Kirim WA</button>
+        <button class="btn btn-dark btn-xs" onclick="openShift2Modal()">+ Tugas</button>
+      </div>
     </div>
     <div class="muted" style="margin-bottom:8px">Fokus 2 orang Shift 2: Bikin Sol/Cairan, Filtering, atau Matching Hitam (pantau jika ketarik bantu Coating).</div>
     ${s2.length ? s2.map(j=>`
@@ -1205,12 +1424,19 @@ function renderBriefing(){
     `).join('') : '<div class="empty-box">Belum ada pembagian tugas untuk Shift 2 hari ini.</div>'}
   </div>`;
 
-  // Rekap Lost Time / Trouble & Faktor Lancar
+  // Rekap Lost Time / Trouble & Faktor Lancar + Pareto Frekuensi
+  const pareto = getTroublePareto(periodStats);
   html += `<div class="card">
     <div class="card-title">
-      <span>⏱️ Rekap Lost Time & Catatan Lapangan</span>
+      <span>⏱️ Rekap Lost Time & Analisis Kendala</span>
       <button class="btn btn-soft btn-xs" onclick="openRecapModal('${t0}')">+ Catat Hari Ini</button>
     </div>
+    ${pareto.length ? `<div style="margin-bottom:9px">
+      <div class="section-label">Kendala Terbanyak (${esc(getPeriodLabel())})</div>
+      <div class="flex-wrap">
+        ${pareto.slice(0,6).map(p=>`<span class="badge b-red">${esc(p.label)}: <b>${p.count}x</b></span>`).join('')}
+      </div>
+    </div>` : ''}
     ${troubleLogs.length ? troubleLogs.slice(0,8).map(tr=>`
       <div class="item-row" style="padding:9px 11px">
         <div class="flex-between">
@@ -1227,7 +1453,15 @@ function renderBriefing(){
 
 // ----- TAB 2: ORDER KIP -----
 function renderKip(){
-  const listAll = STATE.kips.filter(k => !UI.kipDate || k.date === UI.kipDate);
+  const kq = (UI.kipSearch||'').trim().toLowerCase();
+  const listAll = STATE.kips.filter(k => {
+    if(UI.kipDate && k.date !== UI.kipDate) return false;
+    if(kq){
+      const hay = ((k.noKip||'')+' '+(k.desain||'')+' '+(k.warna||'')+' '+(k.trouble||'')+' '+(k.note||'')).toLowerCase();
+      if(!hay.includes(kq)) return false;
+    }
+    return true;
+  });
   const counts = {
     ALL: listAll.length,
     'Antri/Turun': listAll.filter(k=>k.status==='Antri/Turun').length,
@@ -1243,7 +1477,6 @@ function renderKip(){
     return k.status === UI.kipFilter;
   });
 
-  const statusOrder = ['Antri/Turun','Coloring','Tunggu ACC','Filtering','Kirim Coating'];
   const nextLabel = {
     'Antri/Turun':'▶ Mulai Coloring',
     'Coloring':'⏳ Minta ACC',
@@ -1259,10 +1492,14 @@ function renderKip(){
       </div>
       <button class="btn btn-primary btn-sm" onclick="openKipModal()">+ Order KIP</button>
     </div>
-    <div class="flex-row" style="margin-bottom:10px">
+    <div class="flex-row" style="margin-bottom:8px">
       <input type="date" value="${esc(UI.kipDate)}" onchange="UI.kipDate=this.value;render()" style="flex:1">
-      <button class="btn btn-soft btn-sm" onclick="UI.kipDate=todayISO();render()">Hari Ini</button>
-      <button class="btn btn-soft btn-sm" onclick="UI.kipDate='';render()">Semua</button>
+      <button class="btn ${UI.kipDate===todayISO()?'btn-dark':'btn-soft'} btn-xs" onclick="UI.kipDate=todayISO();render()">Hari Ini</button>
+      <button class="btn ${UI.kipDate===offsetISO(1)?'btn-dark':'btn-soft'} btn-xs" onclick="UI.kipDate=offsetISO(1);render()">Besok</button>
+      <button class="btn ${UI.kipDate===''?'btn-dark':'btn-soft'} btn-xs" onclick="UI.kipDate='';render()">Semua</button>
+    </div>
+    <div style="margin-bottom:10px">
+      <input id="kipSearchInput" type="text" placeholder="Cari No. KIP, Desain, atau Warna..." value="${esc(UI.kipSearch||'')}" oninput="updateKipSearch(this.value)" style="padding:8px 11px;font-size:13px">
     </div>
     <div class="grid-3">
       <div class="stat-box ${UI.kipFilter==='Antri/Turun'?'active':''}" onclick="setKipFilter('Antri/Turun')">
@@ -1314,7 +1551,7 @@ function renderKip(){
         <span class="badge b-gray">Skin: ${fmtNum(k.skinKg,0)} kg (${esc(k.skinSourceName||'-')})</span>
         <span class="badge b-gray">Base: ${fmtNum(k.baseKg,0)} kg (${esc(k.baseSourceName||'-')})</span>
         ${k.accBy ? `<span class="badge b-green">ACC: ${esc(k.accBy)}</span>` : ''}
-        ${k.trouble ? `<span class="badge b-red">⚠️ ${esc(k.trouble)}</span>` : ''}
+        ${k.trouble ? `<span class="badge b-red">⚠️ ${esc(k.trouble)}</span>` : ((k.troubleHistory && k.troubleHistory.length) ? `<span class="badge b-amber">⏱️ Riwayat: ${esc(k.troubleHistory.map(h=>h.text).join(', '))}</span>` : '')}
       </div>
       ${matchedFolders.length ? `<div class="alert alert-warn" style="padding:7px 10px;margin:8px 0 4px">
         <b>📘 Ada ${matchedFolders.length} Catatan di Buku Warna!</b>
@@ -1327,9 +1564,11 @@ function renderKip(){
         ${t.acc?`<span class="time-chip">ACC <b>${esc(t.acc)}</b></span>`:''}
         ${t.filtering?`<span class="time-chip">Filter <b>${esc(t.filtering)}</b></span>`:''}
         ${t.kirim?`<span class="time-chip">Kirim <b>${esc(t.kirim)}</b></span>`:''}
+        ${(t.turun && t.kirim) ? `<span class="time-chip" style="background:#ecfdf5;border-color:#a7f3d0;color:#065f46">Total <b>${fmtDuration(diffMinutes(t.turun, t.kirim))}</b></span>` : ((t.coloring && t.acc) ? `<span class="time-chip" style="background:#eff6ff;border-color:#bfdbfe;color:#1e40af">Match <b>${fmtDuration(diffMinutes(t.coloring, t.acc))}</b></span>` : '')}
       </div>
       <div class="flex-wrap" style="margin-top:10px">
         ${nextLabel[k.status] ? `<button class="btn btn-primary btn-xs" onclick="advanceKip('${k.id}')">${nextLabel[k.status]}</button>` : ''}
+        ${(!k.stockDeducted && (k.skinKg>0 || k.baseKg>0) && (k.skinSourceId || k.baseSourceId)) ? `<button class="btn btn-soft-green btn-xs" onclick="deductKipStockNow('${k.id}')">🛢️ Potong Stok Sekarang</button>` : ''}
         ${k.status!=='Kirim Coating' ? `<button class="btn btn-soft-red btn-xs" onclick="openKipTroubleModal('${k.id}')">⚠️ Kendala / Tong</button>` : ''}
         <button class="btn btn-soft btn-xs" onclick="openKipModal('${k.id}')">✏️ Edit</button>
         <button class="btn btn-soft-amber btn-xs" onclick="openQuickColorNoteFromKip('${k.id}')">📘 Catat Warna/Printing</button>
@@ -1385,8 +1624,9 @@ function renderDapurStok(){
       ${s.note ? `<div class="muted" style="margin-top:4px">${esc(s.note)}</div>` : ''}
       <div class="flex-wrap" style="margin-top:9px">
         <button class="btn btn-soft-green btn-xs" onclick="openStockAdjustModal('${s.id}','add')">+ Produksi / Tambah</button>
-        ${s.category==='Lem' ? `<button class="btn btn-soft-blue btn-xs" onclick="openLemDispatchModal('${s.id}')">🚚 Kirim Tong Coating</button>` : `<button class="btn btn-soft btn-xs" onclick="openStockAdjustModal('${s.id}','set')">✏️ Koreksi / Rencana</button>`}
-        <button class="btn btn-soft-amber btn-xs" onclick="openOrCreateFolder('${esc(s.category)}','${esc(s.name)}')">📘 Catatan ${pinCount?`(${pinCount}!)`:''}</button>
+        ${s.category==='Lem' ? `<button class="btn btn-soft-blue btn-xs" onclick="openLemDispatchModal('${s.id}')">🚚 Kirim Tong Coating</button>` : ''}
+        <button class="btn btn-soft btn-xs" onclick="openStockAdjustModal('${s.id}','set')">✏️ Koreksi / Rencana</button>
+        <button class="btn btn-soft-amber btn-xs" onclick="openStockFolder('${s.id}')">📘 Catatan ${pinCount?`(${pinCount}!)`:''}</button>
       </div>
     </div>`;
   };
@@ -1459,7 +1699,7 @@ function renderDapurDO(){
             <button class="badge ${bCls}" style="padding:5px 10px;cursor:pointer" onclick="cycleDOStatus('${it.id}')">${esc(it.status)} ↻</button>
           </div>
           <div class="flex-row" style="margin-top:6px">
-            <input type="text" placeholder="Catatan kebutuhan DO (mis: butuh 2 drum / 10 sak)..." value="${esc(it.qtyNote||'')}" onchange="updateDONote('${it.id}', this.value)" style="padding:6px 9px;font-size:12.5px">
+            <input type="text" placeholder="Catatan kebutuhan DO (mis: butuh 2 drum / 10 sak)..." value="${esc(it.qtyNote||'')}" oninput="updateDONote('${it.id}', this.value)" style="padding:6px 9px;font-size:12.5px">
             <button class="btn btn-xs muted" onclick="deleteDOItem('${it.id}')">🗑️</button>
           </div>
         </div>`;
@@ -1486,18 +1726,23 @@ function computeFormulaRows(f){
   const items = f.items || [];
   let sumVal = items.reduce((a,it)=>a+(Number(it.val)||0), 0);
   if(sumVal <= 0) sumVal = 1;
-  // Find resin reference for PHR calculation
-  let resinItem = items.find(it=>it.isResin) || items.find(it=>(it.name||'').toLowerCase().includes('resin')) || items[0];
-  let resinVal = resinItem ? (Number(resinItem.val)||0) : 0;
+  // Find resin reference (supports single or blended resins marked 'R')
+  let resinItems = items.filter(it=>it.isResin);
+  if(!resinItems.length){
+    const byName = items.filter(it=>(it.name||'').toLowerCase().includes('resin'));
+    resinItems = byName.length ? byName : (items[0] ? [items[0]] : []);
+  }
+  let resinVal = resinItems.reduce((a,it)=>a+(Number(it.val)||0), 0);
   if(resinVal <= 0) resinVal = 100;
+  const resinItem = resinItems[0] || null;
 
   // Determine targetTotalKg based on calcMode
-  let targetTotalKg = Number(UI.calcTargetKg) || 0;
+  let targetTotalKg = Math.max(0, Number(UI.calcTargetKg) || 0);
   const totalPHR = items.reduce((a,it)=> a + ((Number(it.val)||0) / resinVal * 100), 0);
 
   if(UI.calcMode === 'RESIN'){
     const bagKg = Number(STATE.settings.resinBagKg) || 25;
-    const resinKg = UI.calcResinInputType === 'SAK' ? (Number(UI.calcResinBags)||0) * bagKg : (Number(UI.calcResinKg)||0);
+    const resinKg = Math.max(0, UI.calcResinInputType === 'SAK' ? (Number(UI.calcResinBags)||0) * bagKg : (Number(UI.calcResinKg)||0));
     targetTotalKg = resinKg * (totalPHR / 100);
   }
 
@@ -1510,7 +1755,8 @@ function computeFormulaRows(f){
     return {name: it.name, isResin: !!it.isResin, rawVal: v, phr, pct, kg, gr};
   });
 
-  return {rows, totalPHR, targetTotalKg, resinName: resinItem ? resinItem.name : 'Resin'};
+  const resinLabel = resinItems.length > 1 ? 'Total Resin (' + resinItems.length + ' jenis)' : (resinItem ? resinItem.name : 'Resin');
+  return {rows, totalPHR, targetTotalKg, resinName: resinLabel};
 }
 
 function renderDapurFormula(){
@@ -1638,7 +1884,7 @@ function renderWarna(){
         `<button class="subtab ${UI.warnaCat===k?'active':''}" onclick="UI.warnaCat='${k}';render()">${l}</button>`
       ).join('')}
     </div>
-    <input type="text" placeholder="Cari warna, desain, pigmen, atau catatan printing..." value="${esc(UI.warnaSearch)}" oninput="UI.warnaSearch=this.value;render()">
+    <input id="warnaSearchInput" type="text" placeholder="Cari warna, desain, pigmen, atau catatan printing..." value="${esc(UI.warnaSearch)}" oninput="updateWarnaSearch(this.value)">
   </div>`;
 
   if(!list.length){
@@ -1647,7 +1893,7 @@ function renderWarna(){
   }
 
   list.forEach(f => {
-    const entries = (f.entries||[]).slice().sort((a,b)=>(b.date+' '+b.time).localeCompare(a.date+' '+a.time));
+    const entries = (f.entries||[]).slice().sort((a,b)=>((b.date||'')+' '+(b.time||'')).localeCompare((a.date||'')+' '+(a.time||'')));
     const pinned = entries.filter(e=>e.pinned);
     const latest = entries[0];
     html += `<div class="card" style="cursor:pointer" onclick="UI.openFolderId='${f.id}';render()">
@@ -1671,7 +1917,7 @@ function renderWarna(){
 
 function renderFolderDetail(f){
   const entries = (f.entries||[]).slice().sort((a,b)=>{
-    const cmp = (b.date+' '+b.time).localeCompare(a.date+' '+a.time);
+    const cmp = ((b.date||'')+' '+(b.time||'')).localeCompare((a.date||'')+' '+(a.time||''));
     return UI.folderSort === 'desc' ? cmp : -cmp;
   });
   const pinned = entries.filter(e=>e.pinned);
@@ -1792,12 +2038,20 @@ function showModal(title, bodyHtml, footerHtml){
   document.getElementById('modalBody').innerHTML = bodyHtml;
   document.getElementById('modalFooter').innerHTML = footerHtml || '<button class="btn btn-soft" onclick="closeModal()">Tutup</button>';
   document.getElementById('modalBackdrop').classList.add('open');
+  document.body.style.overflow = 'hidden';
 }
-function closeModal(){ document.getElementById('modalBackdrop').classList.remove('open'); }
+function closeModal(){
+  document.getElementById('modalBackdrop').classList.remove('open');
+  document.body.style.overflow = '';
+}
 function openLightbox(src){ document.getElementById('lightboxImg').src = src; document.getElementById('lightbox').classList.add('open'); }
 function closeLightbox(){ document.getElementById('lightbox').classList.remove('open'); }
 
 // ===== ACTIONS & MODALS =====
+window.UI = UI;
+window.render = render;
+window.todayISO = todayISO;
+window.offsetISO = offsetISO;
 window.switchTab = function(t){ UI.tab = t; UI.openFolderId = null; render(); window.scrollTo(0,0); };
 window.setChartPeriod = function(p){ UI.chartPeriod = p; render(); };
 window.setKipFilter = function(f){ UI.kipFilter = f; render(); };
@@ -1814,9 +2068,10 @@ window.updateFormulaTableOnly = function(){
 // 1. Rekap Admin Harian
 window.openRecapModal = function(iso){
   const st = getDayStats(iso);
-  const rec = STATE.dailyRecaps[iso] || {meter: st.meter, kg: st.kg, mode:'manual', statusNote:'Lancar', detail:''};
+  const rawRec = STATE.dailyRecaps[iso];
+  const rec = rawRec ? Object.assign({}, rawRec, rawRec.mode==='auto' ? {meter: st.meter, kg: st.kg} : {}) : {meter: st.meter, kg: st.kg, mode:'manual', statusNote:'Lancar', detail:''};
   showModal('Input / Koreksi Rekap Admin (' + fmtDateID(iso) + ')', `
-    <div class="field"><label>Tanggal</label><input type="date" id="rcDate" value="${esc(iso)}"></div>
+    <div class="field"><label>Tanggal</label><input type="date" id="rcDate" value="${esc(iso)}" onchange="if(this.value)openRecapModal(this.value)"></div>
     <div class="field"><label>Mode Perhitungan</label>
       <select id="rcMode">
         <option value="manual" ${rec.mode==='manual'?'selected':''}>Gunakan Angka Rekap Admin (Ganti Total Hari Itu)</option>
@@ -1842,15 +2097,17 @@ window.openRecapModal = function(iso){
 window.saveRecap = function(){
   const d = document.getElementById('rcDate').value || todayISO();
   const mode = document.getElementById('rcMode').value;
-  if(mode === 'auto'){
+  const detail = document.getElementById('rcDetail').value.trim();
+  const statusNote = document.getElementById('rcStatus').value;
+  if(mode === 'auto' && !detail){
     delete STATE.dailyRecaps[d];
   } else {
     STATE.dailyRecaps[d] = {
       mode,
-      meter: Number(document.getElementById('rcMeter').value)||0,
-      kg: Number(document.getElementById('rcKg').value)||0,
-      statusNote: document.getElementById('rcStatus').value,
-      detail: document.getElementById('rcDetail').value.trim()
+      meter: mode==='auto' ? 0 : Math.max(0, Number(document.getElementById('rcMeter').value)||0),
+      kg: mode==='auto' ? 0 : Math.max(0, Number(document.getElementById('rcKg').value)||0),
+      statusNote,
+      detail
     };
   }
   saveState('Rekap Harian', fmtDateID(d) + ' (' + mode + ')');
@@ -1930,7 +2187,7 @@ function buildSourceOptions(layer, selectedVal){
     opts += `<option value="${v}" ${selectedVal===v?'selected':''}>${esc(s.name)} (Stok: ${fmtNum(s.kg,0)} kg)</option>`;
   });
   opts += '</optgroup>';
-  const sisas = STATE.sisaStocks.filter(s=>(Number(s.kg)||0)>0);
+  const sisas = STATE.sisaStocks.filter(s=>(Number(s.kg)||0)>0 || selectedVal === ('Sisa|'+s.id));
   if(sisas.length){
     opts += '<optgroup label="♻️ Obat Sisa Coating">';
     sisas.forEach(s=>{
@@ -1942,16 +2199,21 @@ function buildSourceOptions(layer, selectedVal){
   return opts;
 }
 
-window.openKipModal = function(editId){
+window.openKipModal = function(editId, prefillDate){
   const k = editId ? STATE.kips.find(x=>x.id===editId) : null;
-  const skinSel = k && k.skinSourceId ? (k.skinSourceType+'|'+k.skinSourceId) : 'Uncolor|stk_cor_skin';
-  const baseSel = k && k.baseSourceId ? (k.baseSourceType+'|'+k.baseSourceId) : 'Uncolor|stk_cor_base';
-  showModal(k ? 'Edit Order KIP' : 'Input Order KIP Baru', `
+  const initDate = k ? k.date : (prefillDate || UI.kipDate || todayISO());
+  const isFuturePlan = !k && initDate > todayISO();
+  const defSkin = STATE.stocks.find(x=>x.id==='stk_cor_skin') ? 'Uncolor|stk_cor_skin' : '';
+  const defBase = STATE.stocks.find(x=>x.id==='stk_cor_base') ? 'Uncolor|stk_cor_base' : '';
+  const skinSel = k ? (k.skinSourceId ? (k.skinSourceType+'|'+k.skinSourceId) : '') : defSkin;
+  const baseSel = k ? (k.baseSourceId ? (k.baseSourceType+'|'+k.baseSourceId) : '') : defBase;
+  const kt = (k && k.times) ? k.times : {};
+  showModal(k ? 'Edit Order KIP' : (isFuturePlan ? 'Input Planning KIP Besok' : 'Input Order KIP Baru'), `
     <input type="hidden" id="kipEditId" value="${k?k.id:''}">
     <div id="kipLiveAlerts"></div>
     <div class="grid-2">
       <div class="field"><label>No. KIP</label><input id="kipNo" value="${esc(k?k.noKip:'KIP-'+(STATE.kips.length+1))}"></div>
-      <div class="field"><label>Tanggal</label><input type="date" id="kipDate" value="${esc(k?k.date:todayISO())}"></div>
+      <div class="field"><label>Tanggal</label><input type="date" id="kipDate" value="${esc(initDate)}" onchange="syncKipDeductHint()"></div>
     </div>
     <div class="grid-2">
       <div class="field"><label>Desain</label><input id="kipDesain" placeholder="Mis: Hammer / Pegasus" value="${esc(k?k.desain:'')}" oninput="updateKipLiveAlerts()"></div>
@@ -1959,7 +2221,7 @@ window.openKipModal = function(editId){
     </div>
     <div class="grid-2">
       <div class="field"><label>Kebutuhan Meter Coating (m)</label><input type="number" id="kipMeter" value="${k?k.meter:1000}"></div>
-      <div class="field"><label>Status Awal</label>
+      <div class="field"><label>Status</label>
         <select id="kipStatus">
           ${['Antri/Turun','Coloring','Tunggu ACC','Filtering','Kirim Coating'].map(st=>`<option ${k&&k.status===st?'selected':''}>${st}</option>`).join('')}
         </select>
@@ -1973,11 +2235,28 @@ window.openKipModal = function(editId){
       <div class="field"><label>Base (kg)</label><input type="number" id="kipBaseKg" value="${k?k.baseKg:0}"></div>
       <div class="field"><label>Ambil Base Dari</label><select id="kipBaseSrc" onchange="updateKipLiveAlerts()">${buildSourceOptions('Base', baseSel)}</select></div>
     </div>
-    ${!k ? `<div class="field"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="kipAutoDeduct" checked style="width:18px;height:18px"> Otomatis potong saldo Uncolor / Obat Sisa yang dipilih</label></div>` : ''}
+    ${!k ? `<div class="field"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="kipAutoDeduct" ${isFuturePlan?'':'checked'} style="width:18px;height:18px"> <span id="kipDeductLbl">${isFuturePlan?'Planning besok: stok belum dipotong (centang jika sudah diambil sekarang)':'Otomatis potong saldo Uncolor / Obat Sisa yang dipilih'}</span></label></div>` : `
+    <div class="section-label" style="margin-top:4px">Koreksi Jejak Jam (Opsional)</div>
+    <div class="grid-3" style="margin-bottom:10px">
+      <div class="field" style="margin-bottom:4px"><label>Turun</label><input type="time" id="ktTurun" value="${esc(kt.turun||'')}" style="padding:6px"></div>
+      <div class="field" style="margin-bottom:4px"><label>Coloring</label><input type="time" id="ktColor" value="${esc(kt.coloring||'')}" style="padding:6px"></div>
+      <div class="field" style="margin-bottom:4px"><label>ACC</label><input type="time" id="ktAcc" value="${esc(kt.acc||'')}" style="padding:6px"></div>
+      <div class="field" style="margin-bottom:4px"><label>Filtering</label><input type="time" id="ktFilter" value="${esc(kt.filtering||'')}" style="padding:6px"></div>
+      <div class="field" style="margin-bottom:4px"><label>Kirim</label><input type="time" id="ktKirim" value="${esc(kt.kirim||'')}" style="padding:6px"></div>
+    </div>`}
     <div class="field"><label>ACC Oleh (Opsional)</label><input id="kipAccBy" value="${esc(k?k.accBy:'')}" placeholder="Mis: Pak Edi / Pak Abdul"></div>
     <div class="field"><label>Catatan</label><textarea id="kipNote" placeholder="Catatan lapangan...">${esc(k?k.note:'')}</textarea></div>
   `, `<button class="btn btn-soft" onclick="closeModal()">Batal</button><button class="btn btn-primary" onclick="saveKip()">Simpan Order KIP</button>`);
   updateKipLiveAlerts();
+};
+window.syncKipDeductHint = function(){
+  const dEl = document.getElementById('kipDate');
+  const cb = document.getElementById('kipAutoDeduct');
+  const lbl = document.getElementById('kipDeductLbl');
+  if(!dEl || !cb || !lbl) return;
+  const fut = dEl.value > todayISO();
+  cb.checked = !fut;
+  lbl.textContent = fut ? 'Planning besok: stok belum dipotong (centang jika sudah diambil sekarang)' : 'Otomatis potong saldo Uncolor / Obat Sisa yang dipilih';
 };
 
 window.updateKipLiveAlerts = function(){
@@ -1985,14 +2264,25 @@ window.updateKipLiveAlerts = function(){
   if(!box) return;
   const desain = document.getElementById('kipDesain').value;
   const warna = document.getElementById('kipWarna').value;
-  const folders = findMatchingFolders(desain, warna, []);
+  const skinSrcEl = document.getElementById('kipSkinSrc');
+  const baseSrcEl = document.getElementById('kipBaseSrc');
+  const uncNames = [];
+  if(skinSrcEl){ const ps = parseSrc(skinSrcEl.value); if(ps.type==='Uncolor' && ps.name) uncNames.push(ps.name); }
+  if(baseSrcEl){ const pb = parseSrc(baseSrcEl.value); if(pb.type==='Uncolor' && pb.name) uncNames.push(pb.name); }
+  const folders = findMatchingFolders(desain, warna, uncNames);
   const sisas = findMatchingSisa(warna);
   let h = '';
   if(folders.length){
-    h += `<div class="alert alert-warn"><b>⚠️ PERHATIAN BUKU WARNA & PRINTING:</b>`;
-    folders.slice(0,2).forEach(f=>{
-      const last = (f.entries||[]).slice().sort((a,b)=>(b.date+' '+b.time).localeCompare(a.date+' '+a.time))[0];
-      h += `<div style="margin-top:4px">• <b>${esc(f.title)}</b> (${fmtDateID(last.date)}): ${esc(last.issue||last.solution||'')}${last.printingAdjust?' <br><b>🖨️ Printing:</b> '+esc(last.printingAdjust):''}</div>`;
+    h += `<div class="alert alert-warn"><b>⚠️ PERHATIAN BUKU WARNA, UNCOLOR & PRINTING:</b>`;
+    folders.slice(0,3).forEach(f=>{
+      const sorted = (f.entries||[]).slice().sort((a,b)=>{
+        if(!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
+        return ((b.date||'')+' '+(b.time||'')).localeCompare((a.date||'')+' '+(a.time||''));
+      });
+      const last = sorted[0];
+      if(last){
+        h += `<div style="margin-top:4px">• <b>${esc(f.title)}</b> (${fmtDateID(last.date)}): ${esc(last.issue||last.solution||'')}${last.printingAdjust?' <br><b>🖨️ Printing:</b> '+esc(last.printingAdjust):''}</div>`;
+      }
     });
     h += `</div>`;
   }
@@ -2032,10 +2322,10 @@ window.saveKip = function(){
   const desain = document.getElementById('kipDesain').value.trim();
   const warna = document.getElementById('kipWarna').value.trim();
   if(!desain || !warna){ toast('Desain dan Warna wajib diisi'); return; }
-  const meter = Number(document.getElementById('kipMeter').value)||0;
+  const meter = Math.max(0, Number(document.getElementById('kipMeter').value)||0);
   const status = document.getElementById('kipStatus').value;
-  const skinKg = Number(document.getElementById('kipSkinKg').value)||0;
-  const baseKg = Number(document.getElementById('kipBaseKg').value)||0;
+  const skinKg = Math.max(0, Number(document.getElementById('kipSkinKg').value)||0);
+  const baseKg = Math.max(0, Number(document.getElementById('kipBaseKg').value)||0);
   const skinSrc = parseSrc(document.getElementById('kipSkinSrc').value);
   const baseSrc = parseSrc(document.getElementById('kipBaseSrc').value);
   const accBy = document.getElementById('kipAccBy').value.trim();
@@ -2044,6 +2334,18 @@ window.saveKip = function(){
   if(editId){
     const k = STATE.kips.find(x=>x.id===editId);
     if(k){
+      const t = nowTime();
+      k.times = {
+        turun: (document.getElementById('ktTurun') ? document.getElementById('ktTurun').value : '') || (k.times && k.times.turun) || '',
+        coloring: (document.getElementById('ktColor') ? document.getElementById('ktColor').value : '') || '',
+        acc: (document.getElementById('ktAcc') ? document.getElementById('ktAcc').value : '') || '',
+        filtering: (document.getElementById('ktFilter') ? document.getElementById('ktFilter').value : '') || '',
+        kirim: (document.getElementById('ktKirim') ? document.getElementById('ktKirim').value : '') || ''
+      };
+      if(status==='Coloring' && !k.times.coloring) k.times.coloring = t;
+      if(status==='Tunggu ACC' && !k.times.coloring) k.times.coloring = t;
+      if(status==='Filtering'){ if(!k.times.acc) k.times.acc = t; if(!k.times.filtering) k.times.filtering = t; }
+      if(status==='Kirim Coating' && !k.times.kirim) k.times.kirim = t;
       Object.assign(k, {
         noKip, date, desain, warna, meter, status,
         skinKg, skinSourceType:skinSrc.type, skinSourceId:skinSrc.id, skinSourceName:skinSrc.name,
@@ -2059,20 +2361,114 @@ window.saveKip = function(){
     if(status==='Tunggu ACC') times.coloring = t;
     if(status==='Filtering'){ times.acc = t; times.filtering = t; }
     if(status==='Kirim Coating'){ times.kirim = t; }
+    const deduct = document.getElementById('kipAutoDeduct');
+    const doDeduct = !!(deduct && deduct.checked);
     STATE.kips.unshift({
       id:uid('kip'), date, noKip, desain, warna, meter,
       skinKg, skinSourceType:skinSrc.type, skinSourceId:skinSrc.id, skinSourceName:skinSrc.name,
       baseKg, baseSourceType:baseSrc.type, baseSourceId:baseSrc.id, baseSourceName:baseSrc.name,
-      status, trouble:'', times, accBy, note
+      stockDeducted: doDeduct,
+      status, trouble:'', troubleHistory:[], times, accBy, note
     });
-    const deduct = document.getElementById('kipAutoDeduct');
-    if(deduct && deduct.checked){
+    if(doDeduct){
       deductSource(skinSrc, skinKg);
       deductSource(baseSrc, baseKg);
     }
+    if(UI.tab === 'kip' && UI.kipDate && UI.kipDate !== date) UI.kipDate = date;
     saveState('Order KIP Baru', noKip + ' - ' + desain + ' ' + warna + ' (' + meter + ' m)');
   }
-  closeModal(); render(); toast('Order KIP tersimpan!');
+  closeModal(); render(); toast('Order KIP tersimpan (' + fmtShortDate(date) + ')!');
+};
+
+window.updateKipSearch = function(val){
+  UI.kipSearch = val;
+  render();
+  const inp = document.getElementById('kipSearchInput');
+  if(inp){ inp.focus(); inp.setSelectionRange(val.length, val.length); }
+};
+window.deductKipStockNow = function(id){
+  const k = STATE.kips.find(x=>x.id===id);
+  if(!k || k.stockDeducted) return;
+  if(!confirm('Potong stok sekarang untuk ' + k.noKip + ' (Skin ' + k.skinKg + ' kg, Base ' + k.baseKg + ' kg)?')) return;
+  if(k.skinSourceId && k.skinKg > 0) deductSource({type:k.skinSourceType, id:k.skinSourceId}, k.skinKg);
+  if(k.baseSourceId && k.baseKg > 0) deductSource({type:k.baseSourceType, id:k.baseSourceId}, k.baseKg);
+  k.stockDeducted = true;
+  saveState('Potong Stok KIP', k.noKip + ' (S:' + k.skinKg + ' / B:' + k.baseKg + ' kg)');
+  render(); toast('Stok berhasil dipotong untuk ' + k.noKip);
+};
+window.copyBriefingWA = function(){
+  const t0 = todayISO(), t1 = offsetISO(-1), tNext = offsetISO(1);
+  const st0 = getDayStats(t0), st1 = getDayStats(t1);
+  const tHar = Math.max(100, Number(STATE.settings.targetHarian)||9000);
+  const actKip = STATE.kips.filter(k=>k.date===t0 && k.status!=='Kirim Coating');
+  const trKip = actKip.filter(k=>!!k.trouble);
+  const lowSt = STATE.stocks.filter(s=>(Number(s.kg)||0)<=(Number(s.minKg)||100));
+  const doWajib = STATE.doItems.filter(i=>i.status==='Wajib DO');
+  const tmrKips = STATE.kips.filter(k=>k.date===tNext);
+  let txt = '*LAPORAN KONTROL MIXING*\n' + (STATE.settings.company||'PT KHARISMA ABADI SENTOSA') + '\nTanggal: ' + fmtDateID(t0) + ' (' + nowTime() + ' WIB)\nLeader: ' + (STATE.settings.leader||'Rizal') + '\n\n';
+  txt += '*1. Pencapaian vs Target (' + fmtNum(tHar,0) + ' m)*\n';
+  txt += '- Kemarin (' + fmtShortDate(t1) + '): ' + fmtNum(st1.meter,0) + ' m (' + fmtNum(st1.kg,0) + ' kg)' + (st1.detail ? ' — ' + st1.detail : '') + '\n';
+  txt += '- Hari Ini (' + fmtShortDate(t0) + '): ' + fmtNum(st0.meter,0) + ' m (' + fmtNum(st0.kg,0) + ' kg)\n\n';
+  txt += '*2. Progres Order KIP Hari Ini*\n';
+  txt += '- Aktif diproses: ' + actKip.length + ' KIP' + (trKip.length ? ' (' + trKip.length + ' terkendala)' : ' (Lancar)') + '\n';
+  trKip.forEach(k=>{ txt += '  • ' + k.noKip + ' ' + k.desain + ' ' + k.warna + ' [' + k.status + ']: ' + k.trouble + '\n'; });
+  if(tmrKips.length){
+    const tmM = tmrKips.reduce((a,k)=>a+(Number(k.meter)||0),0);
+    txt += '- Planning Besok: ' + tmrKips.length + ' KIP (' + fmtNum(tmM,0) + ' m)\n';
+  }
+  txt += '\n*3. Stok Menipis / Kosong & DO*\n';
+  txt += '- Stok Tipis/Habis: ' + (lowSt.length ? lowSt.map(s=>s.name+' ('+fmtNum(s.kg,0)+' kg)').join(', ') : 'Aman semua') + '\n';
+  txt += '- Wajib DO Pagi: ' + (doWajib.length ? doWajib.map(i=>i.name+(i.qtyNote?' ('+i.qtyNote+')':'')).join(', ') : 'Tidak ada') + '\n';
+  copyText(txt, 'Laporan ringkas disalin! Tinggal paste ke WA Atasan.');
+};
+window.copyShift2WA = function(){
+  const t0 = todayISO();
+  const s2 = STATE.shift2Jobs.filter(j => j.date === t0 || j.status !== 'Selesai');
+  let txt = '*JOB LIST SHIFT 2 — DEPARTEMEN MIXING*\nTanggal: ' + fmtDateID(t0) + '\n\n';
+  if(!s2.length) txt += 'Belum ada tugas khusus Shift 2.';
+  else s2.forEach((j,i)=>{ txt += (i+1) + '. [' + j.type + '] ' + j.text + ' — Status: ' + j.status + (j.note ? ' (' + j.note + ')' : '') + '\n'; });
+  copyText(txt, 'Job List Shift 2 disalin untuk WA!');
+};
+function restoreSource(src, kg){
+  if(!src || !src.id || !kg || kg<=0) return;
+  if(src.type==='Uncolor'){
+    const s = STATE.stocks.find(x=>x.id===src.id);
+    if(s) s.kg = (Number(s.kg)||0) + kg;
+  } else if(src.type==='Sisa'){
+    const s = STATE.sisaStocks.find(x=>x.id===src.id);
+    if(s) s.kg = (Number(s.kg)||0) + kg;
+  }
+}
+
+window.pushShortagesToShift2 = function(){
+  const tNext = offsetISO(1);
+  const t0 = todayISO();
+  const needMap = {};
+  STATE.kips.filter(k=>k.date===tNext && !k.stockDeducted).forEach(k=>{
+    if(k.skinSourceType==='Uncolor' && k.skinSourceId && Number(k.skinKg)>0) needMap[k.skinSourceId] = (needMap[k.skinSourceId]||0) + Number(k.skinKg);
+    if(k.baseSourceType==='Uncolor' && k.baseSourceId && Number(k.baseKg)>0) needMap[k.baseSourceId] = (needMap[k.baseSourceId]||0) + Number(k.baseKg);
+  });
+  let added = 0;
+  Object.keys(needMap).forEach(sid=>{
+    const st = STATE.stocks.find(x=>x.id===sid);
+    if(!st) return;
+    const kurang = Math.ceil(needMap[sid] - (Number(st.kg)||0));
+    if(kurang > 0){
+      const txt = 'Bikin ' + st.name + ' minimal ' + fmtNum(kurang,0) + ' kg (untuk planning besok ' + fmtShortDate(tNext) + ')';
+      const exists = STATE.shift2Jobs.some(j => j.date===t0 && j.text.includes(st.name) && j.status!=='Selesai');
+      if(!exists){
+        STATE.shift2Jobs.unshift({id:uid('s2'), date:t0, type:'Bikin Sol/Uncolor', text:txt, status:'Belum', note:'Otomatis dari cek kekurangan stok besok'});
+        added++;
+      }
+      if((Number(st.planKg)||0) < kurang) st.planKg = kurang;
+    }
+  });
+  if(added){
+    saveState('Auto Job Shift 2', added + ' tugas kekurangan stok besok');
+    render(); toast(added + ' tugas otomatis masuk ke Job List Shift 2!');
+  } else {
+    toast('Tugas kekurangan stok sudah ada di Job List Shift 2.');
+  }
 };
 
 window.advanceKip = function(id){
@@ -2080,12 +2476,52 @@ window.advanceKip = function(id){
   if(!k) return;
   const t = nowTime();
   k.times = k.times || {};
-  if(k.status==='Antri/Turun'){ k.status='Coloring'; k.times.coloring=t; }
-  else if(k.status==='Coloring'){ k.status='Tunggu ACC'; }
-  else if(k.status==='Tunggu ACC'){ k.status='Filtering'; k.times.acc=t; k.times.filtering=t; k.trouble=''; }
-  else if(k.status==='Filtering'){ k.status='Kirim Coating'; k.times.kirim=t; k.trouble=''; }
+  if(k.status==='Antri/Turun'){
+    k.status='Coloring';
+    k.times.coloring=t;
+    // Jika ini KIP planning yang belum potong stok, potong otomatis saat mulai Coloring
+    if(!k.stockDeducted && (k.skinKg>0 || k.baseKg>0) && (k.skinSourceId || k.baseSourceId)){
+      if(k.skinSourceId && k.skinKg>0) deductSource({type:k.skinSourceType, id:k.skinSourceId}, k.skinKg);
+      if(k.baseSourceId && k.baseKg>0) deductSource({type:k.baseSourceType, id:k.baseSourceId}, k.baseKg);
+      k.stockDeducted = true;
+      saveState('Mulai Coloring & Potong Stok', k.noKip + ' (' + t + ')');
+      render(); toast(k.noKip + ' → Coloring (stok otomatis terpotong)');
+      return;
+    }
+  } else if(k.status==='Coloring'){
+    k.status='Tunggu ACC';
+  } else if(k.status==='Tunggu ACC'){
+    // Buka pilihan cepat 1 ketuk siapa yang ACC warna
+    const accPresets = ['Pak Edi','Pak Abdul','Pak Rasyid', STATE.settings.leader || 'Rizal'];
+    showModal('ACC Warna & Masuk Filtering (' + k.noKip + ')', `
+      <div class="muted" style="margin-bottom:10px">Ketuk 1 kali nama pemberi ACC untuk langsung lanjut ke <b>Filtering</b> (jam ${t}).</div>
+      <div class="flex-wrap" style="margin-bottom:12px">
+        ${accPresets.map(nm=>`<button class="btn btn-soft-green btn-sm" data-acc="${esc(nm)}" onclick="confirmKipAcc('${k.id}',this.dataset.acc)">✓ ACC ${esc(nm)}</button>`).join('')}
+      </div>
+      <div class="field"><label>Atau Ketik Nama Lain (Opsional)</label><input id="accCustomName" value="${esc(k.accBy||'')}" placeholder="Kosongkan jika langsung lanjut"></div>
+    `, `<button class="btn btn-soft" onclick="closeModal()">Batal</button><button class="btn btn-primary" onclick="confirmKipAcc('${k.id}', document.getElementById('accCustomName').value.trim())">Lanjut Filtering</button>`);
+    return;
+  } else if(k.status==='Filtering'){
+    k.status='Kirim Coating';
+    k.times.kirim=t;
+    k.trouble=''; // bersihkan status aktif, riwayat tetap aman di troubleHistory!
+  }
   saveState('Update Progres KIP', k.noKip + ' -> ' + k.status + ' (' + t + ')');
   render(); toast(k.noKip + ' → ' + k.status);
+};
+
+window.confirmKipAcc = function(id, accName){
+  const k = STATE.kips.find(x=>x.id===id);
+  if(!k) return;
+  const t = nowTime();
+  k.times = k.times || {};
+  k.status = 'Filtering';
+  k.times.acc = t;
+  k.times.filtering = t;
+  if(accName) k.accBy = accName;
+  k.trouble = ''; // riwayat tetap terjaga di k.troubleHistory
+  saveState('ACC & Filtering', k.noKip + (accName ? ' (ACC ' + accName + ')' : '') + ' ' + t);
+  closeModal(); render(); toast(k.noKip + ' → Filtering' + (accName ? ' (ACC ' + accName + ')' : ''));
 };
 
 window.openKipTroubleModal = function(id){
@@ -2096,23 +2532,52 @@ window.openKipTroubleModal = function(id){
     <div class="section-label">Pilih Cepat (1 Ketuk)</div>
     <div class="flex-wrap" style="margin-bottom:12px">
       ${presets.map(p=>`<button class="btn btn-soft-red btn-xs" onclick="setKipTrouble('${k.id}','${p}')">${p}</button>`).join('')}
-      <button class="btn btn-soft-green btn-xs" onclick="setKipTrouble('${k.id}','')">✓ Hapus Kendala (Lancar)</button>
+      <button class="btn btn-soft-green btn-xs" onclick="setKipTrouble('${k.id}','')">✓ Kendala Teratasi (Lancar)</button>
     </div>
     <div class="field"><label>Atau Ketik Kendala Lain</label><input id="ktCustom" value="${esc(k.trouble||'')}" placeholder="Mis: Tunggu tangki #3 kosong"></div>
+    ${(k.troubleHistory && k.troubleHistory.length) ? `<div class="muted" style="margin-top:6px">Riwayat kendala KIP ini: ${esc(k.troubleHistory.map(h=>h.text+' ('+h.stage+')').join(', '))}</div>` : ''}
   `, `<button class="btn btn-soft" onclick="closeModal()">Batal</button><button class="btn btn-red" onclick="setKipTrouble('${k.id}', document.getElementById('ktCustom').value.trim())">Simpan Kendala</button>`);
 };
 window.setKipTrouble = function(id, tr){
   const k = STATE.kips.find(x=>x.id===id);
   if(k){
     k.trouble = tr;
-    saveState('Kendala KIP', k.noKip + ': ' + (tr||'Lancar'));
+    k.troubleHistory = Array.isArray(k.troubleHistory) ? k.troubleHistory : [];
+    if(tr){
+      const dup = k.troubleHistory.some(h => String(h.text||'').toLowerCase() === tr.toLowerCase() && h.stage === k.status);
+      if(!dup) k.troubleHistory.push({stage: k.status, time: nowTime(), text: tr});
+    }
+    saveState('Kendala KIP', k.noKip + ': ' + (tr||'Kendala teratasi'));
   }
   closeModal(); render();
 };
 window.deleteKip = function(id){
-  if(!confirm('Hapus Order KIP ini?')) return;
+  const k = STATE.kips.find(x=>x.id===id);
+  if(!k) return;
+  const hasDeduct = !!(k.stockDeducted && ((k.skinKg>0 && k.skinSourceId) || (k.baseKg>0 && k.baseSourceId)));
+  showModal('Hapus Order KIP: ' + k.noKip, `
+    <div class="small" style="margin-bottom:10px">Yakin ingin menghapus <b>${esc(k.noKip)} — ${esc(k.desain)} ${esc(k.warna)}</b> (${fmtNum(k.meter,0)} m)?</div>
+    ${hasDeduct ? `<div class="alert alert-info">
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin:0">
+        <input type="checkbox" id="delKipRestore" checked style="width:18px;height:18px">
+        <span><b>Kembalikan saldo stok</b> yang sudah terpotong (Skin ${fmtNum(k.skinKg,0)} kg / Base ${fmtNum(k.baseKg,0)} kg)</span>
+      </label>
+    </div>` : ''}
+  `, `<button class="btn btn-soft" onclick="closeModal()">Batal</button><button class="btn btn-red" onclick="confirmDeleteKip('${k.id}')">Ya, Hapus</button>`);
+};
+window.confirmDeleteKip = function(id){
+  const k = STATE.kips.find(x=>x.id===id);
+  if(!k){ closeModal(); return; }
+  const cb = document.getElementById('delKipRestore');
+  let restored = false;
+  if(cb && cb.checked && k.stockDeducted){
+    if(k.skinSourceId && k.skinKg>0) restoreSource({type:k.skinSourceType, id:k.skinSourceId}, Number(k.skinKg)||0);
+    if(k.baseSourceId && k.baseKg>0) restoreSource({type:k.baseSourceType, id:k.baseSourceId}, Number(k.baseKg)||0);
+    restored = true;
+  }
   STATE.kips = STATE.kips.filter(x=>x.id!==id);
-  saveState('Hapus KIP', id); render();
+  saveState('Hapus KIP', k.noKip + (restored ? ' (stok dikembalikan)' : ''));
+  closeModal(); render(); toast('KIP dihapus' + (restored ? ' & stok dikembalikan!' : '.'));
 };
 
 // 5. Dapur Stok & Lem & Sisa & DO
@@ -2132,7 +2597,7 @@ window.openNewStockModal = function(cat){
 window.saveNewStock = function(cat){
   const name = document.getElementById('nsName').value.trim();
   if(!name){ toast('Nama wajib diisi'); return; }
-  STATE.stocks.push({id:uid('stk'), name, category:cat, layer:document.getElementById('nsLayer').value, kg:Number(document.getElementById('nsKg').value)||0, minKg:Number(document.getElementById('nsMin').value)||100, planKg:0, note:document.getElementById('nsNote').value.trim()});
+  STATE.stocks.push({id:uid('stk'), name, category:cat, layer:document.getElementById('nsLayer').value, kg:Math.max(0, Number(document.getElementById('nsKg').value)||0), minKg:Math.max(0, Number(document.getElementById('nsMin').value)||100), planKg:0, note:document.getElementById('nsNote').value.trim()});
   saveState('Tambah Item Stok', name); closeModal(); render();
 };
 
@@ -2149,26 +2614,32 @@ window.openStockAdjustModal = function(id, mode){
          <div class="field"><label>Batas Minimum (kg)</label><input type="number" id="saMin" value="${s.minKg||100}"></div>`
     }
     <div class="field"><label>Catatan</label><input id="saNote" value="${esc(s.note||'')}"></div>
-  `, `<button class="btn btn-soft" onclick="closeModal()">Batal</button><button class="btn btn-green" onclick="saveStockAdjust('${id}','${mode}')">Simpan</button>`);
+  `, `${mode==='set'?`<button class="btn btn-soft-red" style="margin-right:auto" onclick="deleteStockItem('${id}')">Hapus</button>`:''}<button class="btn btn-soft" onclick="closeModal()">Batal</button><button class="btn btn-green" onclick="saveStockAdjust('${id}','${mode}')">Simpan</button>`);
 };
 window.saveStockAdjust = function(id, mode){
   const s = STATE.stocks.find(x=>x.id===id);
   if(!s) return;
   if(mode==='add'){
-    const add = Number(document.getElementById('saAdd').value)||0;
-    s.kg = (Number(s.kg)||0) + add;
+    const add = Math.max(0, Number(document.getElementById('saAdd').value)||0);
+    s.kg = Math.max(0, (Number(s.kg)||0) + add);
     if(s.planKg > 0) s.planKg = Math.max(0, s.planKg - add);
     saveState('Produksi '+s.name, '+'+add+' kg (Total '+s.kg+' kg)');
   } else {
-    s.kg = Number(document.getElementById('saKg').value)||0;
-    s.planKg = Number(document.getElementById('saPlan').value)||0;
-    s.minKg = Number(document.getElementById('saMin').value)||100;
+    s.kg = Math.max(0, Number(document.getElementById('saKg').value)||0);
+    s.planKg = Math.max(0, Number(document.getElementById('saPlan').value)||0);
+    s.minKg = Math.max(0, Number(document.getElementById('saMin').value)||100);
     saveState('Koreksi Stok', s.name+' = '+s.kg+' kg');
   }
   s.note = document.getElementById('saNote').value.trim();
   closeModal(); render(); toast('Stok diperbarui!');
 };
 
+window.deleteStockItem = function(id){
+  const s = STATE.stocks.find(x=>x.id===id);
+  if(!s || !confirm('Hapus item stok "' + s.name + '"?')) return;
+  STATE.stocks = STATE.stocks.filter(x=>x.id!==id);
+  saveState('Hapus Stok', s.name); closeModal(); render();
+};
 window.openLemDispatchModal = function(id){
   const s = STATE.stocks.find(x=>x.id===id);
   if(!s) return;
@@ -2210,7 +2681,7 @@ window.saveSisa = function(){
   const id = document.getElementById('ssId').value;
   const obj = {
     layer: document.getElementById('ssLayer').value,
-    kg: Number(document.getElementById('ssKg').value)||0,
+    kg: Math.max(0, Number(document.getElementById('ssKg').value)||0),
     warna: document.getElementById('ssWarna').value.trim() || 'Campur',
     formula: document.getElementById('ssForm').value.trim(),
     lokasi: document.getElementById('ssLok').value.trim(),
@@ -2219,7 +2690,7 @@ window.saveSisa = function(){
   };
   if(id){
     const ex = STATE.sisaStocks.find(x=>x.id===id);
-    if(ex) Object.assign(ex, obj);
+    if(ex){ obj.date = ex.date || obj.date; Object.assign(ex, obj); }
   } else {
     STATE.sisaStocks.unshift(Object.assign({id:uid('sisa')}, obj));
   }
@@ -2229,14 +2700,24 @@ window.saveSisa = function(){
 window.useSisaManual = function(id){
   const s = STATE.sisaStocks.find(x=>x.id===id);
   if(!s) return;
-  const v = prompt('Pakai berapa kg dari ' + s.warna + ' (tersedia ' + s.kg + ' kg)?', s.kg);
-  if(v===null) return;
-  const kg = Number(v)||0;
-  s.kg = Math.max(0, s.kg - kg);
-  saveState('Pakai Obat Sisa', s.warna + ' -' + kg + ' kg');
-  render();
+  showModal('Pakai Obat Sisa: ' + s.warna, `
+    <div class="muted" style="margin-bottom:8px">Layer: <b>${esc(s.layer)}</b> • Tersedia: <b>${fmtNum(s.kg,0)} kg</b> (${esc(s.lokasi||'-')})</div>
+    <div class="field"><label>Jumlah Dipakai (kg)</label><input type="number" id="usKg" value="${s.kg}" min="0" max="${s.kg}"></div>
+    <div class="field"><label>Dipakai Untuk Order / Warna Apa? (Opsional)</label><input id="usNote" placeholder="Mis: Order Hammer Hitam"></div>
+  `, `<button class="btn btn-soft" onclick="closeModal()">Batal</button><button class="btn btn-primary" onclick="confirmUseSisa('${s.id}')">Potong Sisa</button>`);
+};
+window.confirmUseSisa = function(id){
+  const s = STATE.sisaStocks.find(x=>x.id===id);
+  if(!s) return;
+  const kg = Math.max(0, Number(document.getElementById('usKg').value)||0);
+  const note = document.getElementById('usNote').value.trim();
+  if(kg <= 0){ toast('Masukkan berat kg yang dipakai'); return; }
+  s.kg = Math.max(0, (Number(s.kg)||0) - kg);
+  saveState('Pakai Obat Sisa', s.warna + ' -' + kg + ' kg' + (note ? ' (' + note + ')' : ''));
+  closeModal(); render(); toast('Sisa dipotong ' + kg + ' kg!');
 };
 window.deleteSisa = function(id){
+  if(!confirm('Hapus / tandai habis obat sisa ini?')) return;
   STATE.sisaStocks = STATE.sisaStocks.filter(x=>x.id!==id);
   saveState('Hapus Obat Sisa', id); render();
 };
@@ -2270,6 +2751,7 @@ window.saveNewDO = function(type){
   saveState('Tambah Bahan DO', name); closeModal(); render();
 };
 window.deleteDOItem = function(id){
+  if(!confirm('Hapus bahan ini dari daftar ceklist DO?')) return;
   STATE.doItems = STATE.doItems.filter(x=>x.id!==id);
   saveState(); render();
 };
@@ -2360,7 +2842,17 @@ window.copyFormulaWA = function(){
 };
 
 // 7. Buku Warna / Folder Catatan
+window.updateWarnaSearch = function(val){
+  UI.warnaSearch = val;
+  render();
+  const inp = document.getElementById('warnaSearchInput');
+  if(inp){ inp.focus(); inp.setSelectionRange(val.length, val.length); }
+};
 window.openFolderDirect = function(fid){ UI.tab='warna'; UI.openFolderId=fid; render(); };
+window.openStockFolder = function(stockId){
+  const s = STATE.stocks.find(x=>x.id===stockId);
+  if(s) openOrCreateFolder(s.category, s.name);
+};
 window.openOrCreateFolder = function(cat, title){
   let f = STATE.folders.find(x=>x.title.toLowerCase()===title.toLowerCase());
   if(!f){
@@ -2403,14 +2895,20 @@ window.deleteFolder = function(fid){
 };
 
 let _tempPhoto = '';
+window.clearModalPhoto = function(previewId){
+  _tempPhoto = '';
+  const p = document.getElementById(previewId);
+  if(p) p.innerHTML = '';
+};
 window.handleModalPhoto = function(input, previewId){
   const file = input.files && input.files[0];
   if(!file) return;
   compressImageFile(file, function(dataUrl){
     _tempPhoto = dataUrl;
     const p = document.getElementById(previewId);
-    if(p) p.innerHTML = dataUrl ? `<img src="${dataUrl}" class="thumb" style="margin-top:6px">` : '';
+    if(p) p.innerHTML = dataUrl ? `<div class="flex-row" style="margin-top:6px"><img src="${dataUrl}" class="thumb" onclick="openLightbox(this.src)"><button type="button" class="btn btn-soft-red btn-xs" onclick="clearModalPhoto('${previewId}')">Hapus Foto</button></div>` : '';
   });
+  input.value = '';
 };
 
 window.openFolderEntryModal = function(fid, eid, prefillAcc){
@@ -2428,7 +2926,7 @@ window.openFolderEntryModal = function(fid, eid, prefillAcc){
     <div class="field"><label>🖨️ Penambahan / Treatment di Printing (gram / kg)</label><textarea id="fePrint" placeholder="Mis: Di Printing ditambah +100 gr pigmen hijau untuk mengejar sampel QC...">${esc(e?e.printingAdjust:'')}</textarea></div>
     <div class="field"><label>Penanggulangan / Poin Perhatian Next Batch</label><textarea id="feSol" placeholder="Apa yang harus dilakukan jika warna/obat ini jalan lagi nanti?">${esc(e?e.solution:'')}</textarea></div>
     <div class="field"><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="fePin" ${(!e||e.pinned)?'checked':''} style="width:18px;height:18px"> Pin sebagai Poin Wajib Diperhatikan (muncul peringatan otomatis)</label></div>
-    <div class="field"><label>Lampirkan Foto (Opsional, Kompres Otomatis)</label><input type="file" accept="image/*" onchange="handleModalPhoto(this,'fePhotoPrev')"><div id="fePhotoPrev">${_tempPhoto?`<img src="${_tempPhoto}" class="thumb" style="margin-top:6px">`:''}</div></div>
+    <div class="field"><label>Lampirkan Foto (Opsional, Kompres Otomatis)</label><input type="file" accept="image/*" onchange="handleModalPhoto(this,'fePhotoPrev')"><div id="fePhotoPrev">${_tempPhoto?`<div class="flex-row" style="margin-top:6px"><img src="${_tempPhoto}" class="thumb" onclick="openLightbox(this.src)"><button type="button" class="btn btn-soft-red btn-xs" onclick="clearModalPhoto('fePhotoPrev')">Hapus Foto</button></div>`:''}</div></div>
   `, `<button class="btn btn-soft" onclick="closeModal()">Batal</button><button class="btn btn-primary" onclick="saveFolderEntry('${fid}','${eid||''}')">Simpan Catatan</button>`);
 };
 window.saveFolderEntry = function(fid, eid){
@@ -2460,6 +2958,7 @@ window.togglePinEntry = function(fid, eid){
   if(e){ e.pinned = !e.pinned; saveState(); render(); }
 };
 window.deleteFolderEntry = function(fid, eid){
+  if(!confirm('Hapus catatan ini dari folder?')) return;
   const f = STATE.folders.find(x=>x.id===fid);
   if(f){ f.entries = f.entries.filter(x=>x.id!==eid); saveState(); render(); }
 };
@@ -2481,7 +2980,7 @@ window.openIdeaModal = function(editId){
     <div class="field"><label>Judul Ide / Pengajuan</label><input id="idTitle" value="${esc(it?it.title:'')}" placeholder="Mis: Pengajuan tambahan 5 tong kosong / Perbaikan monyl"></div>
     <div class="field"><label>Manfaat / Dampak ke Target</label><input id="idImpact" value="${esc(it?it.impact:'')}" placeholder="Mis: Menghemat waktu tunggu 1 jam per shift"></div>
     <div class="field"><label>Detail / Catatan</label><textarea id="idNote">${esc(it?it.note:'')}</textarea></div>
-    <div class="field"><label>Foto Lapangan (Opsional)</label><input type="file" accept="image/*" onchange="handleModalPhoto(this,'idPhotoPrev')"><div id="idPhotoPrev">${_tempPhoto?`<img src="${_tempPhoto}" class="thumb" style="margin-top:6px">`:''}</div></div>
+    <div class="field"><label>Foto Lapangan (Opsional)</label><input type="file" accept="image/*" onchange="handleModalPhoto(this,'idPhotoPrev')"><div id="idPhotoPrev">${_tempPhoto?`<div class="flex-row" style="margin-top:6px"><img src="${_tempPhoto}" class="thumb" onclick="openLightbox(this.src)"><button type="button" class="btn btn-soft-red btn-xs" onclick="clearModalPhoto('idPhotoPrev')">Hapus Foto</button></div>`:''}</div></div>
   `, `<button class="btn btn-soft" onclick="closeModal()">Batal</button><button class="btn btn-primary" onclick="saveIdea()">Simpan</button>`);
 };
 window.saveIdea = function(){
@@ -2499,13 +2998,14 @@ window.saveIdea = function(){
   };
   if(id){
     const ex = STATE.ideas.find(x=>x.id===id);
-    if(ex) Object.assign(ex, obj);
+    if(ex){ obj.date = ex.date || obj.date; Object.assign(ex, obj); }
   } else {
     STATE.ideas.unshift(Object.assign({id:uid('id')}, obj));
   }
   saveState('Ide/Pengajuan', title); closeModal(); render();
 };
 window.deleteIdea = function(id){
+  if(!confirm('Hapus catatan ide/pengajuan ini?')) return;
   STATE.ideas = STATE.ideas.filter(x=>x.id!==id);
   saveState(); render();
 };
@@ -2524,8 +3024,12 @@ window.openSettingsModal = function(){
   const s = STATE.settings;
   showModal('⚙️ Pengaturan, PWA & Backup Data', `
     <div class="alert ${UI.swActive?'alert-ok':'alert-info'}">
-      <b>Status Offline Cache (PWA):</b> ${UI.swActive ? 'AKTIF (Siap buka dalam Mode Pesawat)' : 'Mode Web Lokal (Upload index.html + sw.js + manifest.json ke Vercel lalu buka sekali online)'}
-      <div style="margin-top:6px"><button class="btn btn-soft btn-xs" onclick="copySwCode()">📋 Salin Kode sw.js</button></div>
+      <b>Versi Aplikasi: v5.6 • Status Offline Cache (PWA):</b> ${UI.swActive ? 'AKTIF (Siap buka dalam Mode Pesawat)' : 'Mode Web Lokal (Upload index.html + sw.js + manifest.json ke Vercel lalu buka sekali online)'}
+      <div class="small" style="margin-top:4px">Memori Lokal Terpakai: <b>${getStorageUsageKB()} KB</b> / ~5.000 KB (Cadangan IndexedDB Aktif)${s.lastBackupDate ? ' • Backup terakhir: <b>'+fmtShortDate(s.lastBackupDate)+'</b>' : ' • <span style="color:#b45309"><b>Belum pernah Export Backup</b></span>'}</div>
+      <div class="flex-wrap" style="margin-top:6px">
+        <button class="btn btn-soft btn-xs" onclick="checkAppUpdate()">🔄 Cek Update</button>
+        <button class="btn btn-soft btn-xs" onclick="copySwCode()">📋 Salin Kode sw.js</button>
+      </div>
     </div>
     <div class="field"><label>Nama Perusahaan (Kop PDF)</label><input id="stComp" value="${esc(s.company)}"></div>
     <div class="grid-2">
@@ -2547,14 +3051,21 @@ window.openSettingsModal = function(){
     </div>
   `);
 };
+window.checkAppUpdate = function(){
+  if(_swReg && _swReg.update){
+    _swReg.update().then(function(){ toast('Pengecekan selesai. Muat ulang halaman jika ada versi baru.'); }).catch(function(){ toast('Sedang offline — menggunakan cache lokal.'); });
+  } else {
+    toast('Aplikasi berjalan pada versi v5.6 (Offline Ready).');
+  }
+};
 window.copySwCode = function(){ copyText(SW_SOURCE, 'Kode sw.js berhasil disalin!'); };
 window.saveSettings = function(){
   STATE.settings.company = document.getElementById('stComp').value.trim() || 'PT KHARISMA ABADI SENTOSA';
   STATE.settings.leader = document.getElementById('stLead').value.trim() || 'Rizal';
   STATE.settings.superior = document.getElementById('stSup').value.trim() || 'Atasan';
-  STATE.settings.targetHarian = Number(document.getElementById('stTH').value)||9000;
-  STATE.settings.targetManajer = Number(document.getElementById('stTM').value)||10000;
-  STATE.settings.resinBagKg = Number(document.getElementById('stBag').value)||25;
+  STATE.settings.targetHarian = Math.max(100, Number(document.getElementById('stTH').value)||9000);
+  STATE.settings.targetManajer = Math.max(100, Number(document.getElementById('stTM').value)||10000);
+  STATE.settings.resinBagKg = Math.max(1, Number(document.getElementById('stBag').value)||25);
   saveState('Pengaturan', 'Target ' + STATE.settings.targetHarian + ' m');
   closeModal(); render(); toast('Pengaturan disimpan!');
 };
@@ -2564,7 +3075,9 @@ window.exportBackupJSON = function(){
   const a = document.createElement('a');
   a.href = url; a.download = 'Backup-Mixing-KAS-' + todayISO() + '.json';
   document.body.appendChild(a); a.click();
-  setTimeout(()=>{ URL.revokeObjectURL(url); document.body.removeChild(a); }, 1200);
+  setTimeout(()=>{ URL.revokeObjectURL(url); if(a.parentNode) a.parentNode.removeChild(a); }, 15000);
+  STATE.settings.lastBackupDate = todayISO();
+  saveState('Backup Data', 'Export ' + a.download);
   toast('File backup .json diunduh!');
 };
 window.importBackupJSON = function(input){
@@ -2574,23 +3087,27 @@ window.importBackupJSON = function(input){
   r.onload = function(ev){
     try{
       STATE = normalizeState(JSON.parse(ev.target.result));
+      UI.openFolderId = null; UI.calcFormulaId = STATE.formulas[0] ? STATE.formulas[0].id : null;
       saveState('Restore Backup', f.name);
       closeModal(); render(); toast('Data backup berhasil dipulihkan!');
     }catch(e){ toast('File backup tidak valid!'); }
   };
   r.readAsText(f);
+  input.value = '';
 };
 window.wipeSampleData = function(){
   if(!confirm('Kosongkan semua data contoh (KIP, rekap, folder, ide) dan sisakan daftar stok, DO, & formula untuk mulai data asli pabrik?')) return;
   const keepSettings = Object.assign({}, STATE.settings);
   STATE = createSeedState(true);
   STATE.settings = keepSettings;
+  UI.openFolderId = null; UI.kipFilter = 'ALL'; UI.calcFormulaId = STATE.formulas[0] ? STATE.formulas[0].id : null;
   saveState('Mulai Data Asli', 'Data contoh dikosongkan');
   closeModal(); render(); toast('Data contoh dibersihkan! Siap dipakai di pabrik.');
 };
 window.resetToSample = function(){
   if(!confirm('Reset seluruh aplikasi kembali ke data contoh awal?')) return;
   STATE = createSeedState(false);
+  UI.openFolderId = null; UI.kipFilter = 'ALL'; UI.calcFormulaId = STATE.formulas[0] ? STATE.formulas[0].id : null;
   saveState('Reset Contoh', 'Kembali ke data contoh');
   closeModal(); render();
 };
@@ -2618,7 +3135,12 @@ window.exportChartPDF = function(){
   pdf.text('Total Pencapaian: ' + fmtNum(totalM,0) + ' meter (' + fmtNum(totalKg,0) + ' kg obat) | Rata-rata Harian: ' + fmtNum(avgM,0) + ' meter/hari.', 9, false);
   pdf.addJpegDataUrl(jpeg, 523, 210);
 
-  pdf.section('2. RINCIAN HARIAN & ANALISIS TROUBLE / KELANCARAN');
+  const paretoPdf = getTroublePareto(stats);
+  if(paretoPdf.length){
+    pdf.section('2. RINGKASAN PENYEBAB LOST TIME TERBANYAK');
+    pdf.text(paretoPdf.slice(0,8).map((p,i)=> (i+1)+'. '+p.label+' ('+p.count+'x)').join('   |   '), 9, true);
+  }
+  pdf.section((paretoPdf.length?'3':'2') + '. RINCIAN HARIAN & ANALISIS TROUBLE / KELANCARAN');
   const rows = stats.map(s => [
     fmtDateID(s.iso),
     fmtNum(s.meter,0) + ' m',
@@ -2642,11 +3164,11 @@ window.exportKipPDF = function(){
       k.desain + ' - ' + k.warna,
       fmtNum(k.meter,0) + ' m',
       'S:' + k.skinKg + ' (' + (k.skinSourceName||'-') + ')\nB:' + k.baseKg + ' (' + (k.baseSourceName||'-') + ')',
-      k.status + (k.trouble ? '\n[' + k.trouble + ']' : ''),
+      k.status + (k.trouble ? '\n[' + k.trouble + ']' : ((k.troubleHistory && k.troubleHistory.length) ? '\n(Riwayat: ' + k.troubleHistory.map(h=>h.text).join(', ') + ')' : '')),
       'T:'+(t.turun||'-')+' C:'+(t.coloring||'-')+'\nA:'+(t.acc||'-')+' K:'+(t.kirim||'-')
     ];
   });
-  pdf.table(['No KIP','Desain & Warna','Meter','Skin & Base (kg)','Status / Kendala','Jejak Jam'], rows, [72, 100, 48, 120, 88, 95.28]);
+  pdf.table(['No KIP','Desain & Warna','Meter','Skin & Base (kg)','Status / Kendala','Jejak Jam'], rows.length ? rows : [['-','Belum ada Order KIP','-','-','-','-']], [72, 100, 48, 120, 88, 95.28]);
   pdf.signature();
   pdf.save('Rekap-KIP-Mixing-' + todayISO() + '.pdf');
 };
@@ -2700,6 +3222,7 @@ window.exportFolderPDF = function(fid){
   if(!f) return;
   const pdf = new OfflinePDF('BUKU WARNA & RIWAYAT BATCH', f.title + ' (' + f.category + ')');
   pdf.section('CATATAN KRONOLOGIS: ' + f.title);
+  if(!(f.entries && f.entries.length)){ pdf.text('Belum ada catatan pada folder ini.', 9, false); }
   (f.entries||[]).forEach((e, idx)=>{
     pdf.text((idx+1) + '. Tanggal ' + fmtDateID(e.date) + ' Jam ' + e.time + (e.accBy?' | ACC: '+e.accBy:'') + (e.pinned?' [WAJIB DIPERHATIKAN]':''), 9.5, true);
     if(e.issue) pdf.text('Kejadian/Kendala: ' + e.issue, 9, false, 10);

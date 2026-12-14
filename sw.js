@@ -1,5 +1,5 @@
-// Service Worker - Leader Mixing Control PT Kharisma Abadi Sentosa
-const CACHE_NAME = 'kas-mixing-control-v5';
+// Service Worker - Leader Mixing Control PT Kharisma Abadi Sentosa (v5.6)
+const CACHE_NAME = 'kas-mixing-control-v11';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -24,20 +24,21 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Network-First with Cache Fallback: otomatis update saat online, 100% jalan saat offline/Mode Pesawat
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  if (!event.request.url.startsWith('http')) return;
   event.respondWith(
     fetch(event.request)
       .then((response) => {
-        if (response && response.status === 200) {
+        if (response && response.status === 200 && response.type === 'basic') {
           const clone = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
         }
         return response;
       })
       .catch(() =>
-        caches.match(event.request).then((cached) => cached || caches.match('./index.html'))
+        caches.match(event.request, {ignoreSearch: true})
+          .then((cached) => cached || caches.match('./index.html') || caches.match('./'))
       )
   );
 });
