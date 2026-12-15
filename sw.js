@@ -1,5 +1,5 @@
-// Service Worker - Leader Mixing Control PT Kharisma Abadi Sentosa (v5.6)
-const CACHE_NAME = 'kas-mixing-control-v11';
+// Service Worker - Leader Mixing Control PT Kharisma Abadi Sentosa (v6.4)
+const CACHE_NAME = 'kas-mixing-control-v16';
 const PRECACHE_URLS = [
   './',
   './index.html',

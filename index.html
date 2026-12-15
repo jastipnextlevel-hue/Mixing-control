@@ -160,6 +160,11 @@ tr:last-child td{border-bottom:none;}
 .check-item{display:flex;align-items:flex-start;gap:10px;padding:9px 10px;border:1px solid var(--border);border-radius:10px;margin-bottom:7px;background:#fff;}
 .check-item input[type=checkbox]{width:19px;height:19px;margin-top:2px;flex-shrink:0;accent-color:var(--green);}
 .done-text{text-decoration:line-through;color:var(--muted);}
+.hist-box{margin-top:8px;padding:8px 10px;border-radius:10px;background:#fefce8;border:1px solid #fde047;}
+.hist-box-title{font-size:11px;font-weight:800;color:#854d0e;margin-bottom:5px;display:flex;align-items:center;justify-content:space-between;}
+.hist-item{font-size:12px;padding:5px 0;border-top:1px dashed #fde68a;color:#1e293b;}
+.hist-item:first-of-type{border-top:none;padding-top:2px;}
+.hist-item-meta{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-bottom:2px;}
 </style>
 </head>
 <body>
@@ -170,7 +175,7 @@ tr:last-child td{border-bottom:none;}
     <div class="brand-title">LEADER MIXING CONTROL</div>
   </div>
   <div class="hdr-actions">
-    <button class="hdr-btn" onclick="openAuditModal()" title="Riwayat Aktivitas">🕒</button>
+    <button class="hdr-btn" onclick="UI.archiveTab='date';openDailyArchiveModal()" title="Arsip & Rekap Harian Lengkap">🕒</button>
     <button class="hdr-btn" onclick="switchTab('warna')" title="Buku Warna & Catatan">
       📖<span class="hdr-badge" id="hdrWarnBadge" style="display:none">0</span>
     </button>
@@ -214,8 +219,8 @@ const STORE_KEY = 'kas_mixing_leader_v5';
 const IDB_NAME = 'KAS_Mixing_Offline_DB';
 const IDB_STORE = 'appstate';
 
-const SW_SOURCE = `// Service Worker - Leader Mixing Control PT Kharisma Abadi Sentosa (v5.6)
-const CACHE_NAME = 'kas-mixing-control-v11';
+const SW_SOURCE = `// Service Worker - Leader Mixing Control PT Kharisma Abadi Sentosa (v6.4)
+const CACHE_NAME = 'kas-mixing-control-v16';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -290,7 +295,7 @@ function diffMinutes(tStart, tEnd){
   if(!tStart || !tEnd) return null;
   const a = String(tStart).split(':').map(Number);
   const b = String(tEnd).split(':').map(Number);
-  if(a.length < 2 || b.length < 2 || isNaN(a[0]) || isNaN(b[0])) return null;
+  if(a.length < 2 || b.length < 2 || isNaN(a[0]) || isNaN(a[1]) || isNaN(b[0]) || isNaN(b[1])) return null;
   let m = (b[0]*60 + b[1]) - (a[0]*60 + a[1]);
   if(m < 0) m += 24*60; // lintas tengah malam shift 2
   return m;
@@ -306,6 +311,22 @@ function getStorageUsageKB(){
     const raw = localStorage.getItem(STORE_KEY) || '';
     return Math.round((raw.length * 2) / 1024);
   }catch(e){ return 0; }
+}
+function nextSeqCode(list, field, prefix){
+  let maxN = 0;
+  const rx = new RegExp('^' + prefix + '(\\d+)$', 'i');
+  (list || []).forEach(it => {
+    const m = String(it && it[field] || '').trim().match(rx);
+    if(m){ const n = parseInt(m[1], 10); if(n > maxN) maxN = n; }
+  });
+  return prefix + (maxN + 1);
+}
+function daysBetweenISO(isoA, isoB){
+  if(!isoA || !isoB) return 999;
+  const a = new Date(isoA + 'T00:00:00');
+  const b = new Date(isoB + 'T00:00:00');
+  if(isNaN(a.getTime()) || isNaN(b.getTime())) return 999;
+  return Math.floor((b - a) / 86400000);
 }
 function fmtNum(n, dec){
   const v = Number(n) || 0;
@@ -433,6 +454,7 @@ function createSeedState(emptyMode){
       briefingNotes:[],
       shift2Jobs:[],
       kips:[],
+      lotBatches:[],
       stocks: stocks,
       lemDispatches:[],
       sisaStocks:[],
@@ -475,7 +497,7 @@ function createSeedState(emptyMode){
         id:'kip_2', date:t0, noKip:'KIP-2612-02', desain:'Pegasus', warna:'Blue', meter:2400,
         skinKg:220, skinSourceType:'Uncolor', skinSourceId:'stk_cor_skin', skinSourceName:'Corona Skin',
         baseKg:300, baseSourceType:'Uncolor', baseSourceId:'stk_cor_base', baseSourceName:'Corona Base',
-        status:'Tunggu ACC', trouble:'Pigmen Baru / Adjust', troubleHistory:[{stage:'Tunggu ACC', time:'09:50', text:'Pigmen Baru / Adjust'}],
+        status:'Tunggu ACC', trouble:'Pigmen Baru / Adjust', troubleHistory:[{id:'th_k2a', stage:'Antri/Turun', time:'09:32', resolvedTime:'09:45', text:'Tong Belum Ada / Penuh'},{id:'th_k2b', stage:'Tunggu ACC', time:'09:50', resolvedTime:'', text:'Pigmen Baru / Adjust'}],
         times:{turun:'09:30', coloring:'09:45', acc:'', filtering:'', kirim:''},
         accBy:'', note:'Cek kelarutan pigmen biru baru.'
       },
@@ -483,14 +505,34 @@ function createSeedState(emptyMode){
         id:'kip_3', date:t0, noKip:'KIP-2612-03', desain:'Hammer', warna:'Hitam', meter:3500,
         skinKg:180, skinSourceType:'Sisa', skinSourceId:'sisa_1', skinSourceName:'Sisa Campur (Skin)',
         baseKg:420, baseSourceType:'Uncolor', baseSourceId:'stk_cor_base', baseSourceName:'Corona Base',
-        status:'Filtering', trouble:'Tunggu Tong', troubleHistory:[{stage:'Filtering', time:'11:20', text:'Tunggu Tong'}],
+        status:'Filtering', trouble:'Tunggu Tong', troubleHistory:[{id:'th_k3a', stage:'Filtering', time:'11:20', resolvedTime:'', text:'Tunggu Tong Kosong'}],
         times:{turun:'10:15', coloring:'10:30', acc:'11:05', filtering:'11:20', kirim:''},
         accBy:'Rizal', note:'Pakai obat sisa campur, hemat uncolor baru.'
       }
     ],
+    lotBatches:[
+      {
+        id:'lot_1', date:t0, lotNo:'LOT-01', stockId:'stk_cor_base', stockName:'Corona Base', category:'Uncolor',
+        targetKg:700, actualKg:700, status:'Persiapan Serbuk', stockAdded:false,
+        times:{instruksi:'08:10', cairan:'08:25', serbuk:'09:05', mixing:'', selesai:''},
+        trouble:'',
+        troubleHistory:[
+          {id:'th_l1', stage:'Persiapan Cairan', time:'08:30', resolvedTime:'08:55', text:'Tidak Ada Tong / Tangki Penuh (tunggu cuci tong 25 mnt)'}
+        ],
+        note:'Batch untuk persiapan order siang & besok pagi.'
+      },
+      {
+        id:'lot_2', date:t0, lotNo:'LOT-02', stockId:'stk_lem_pvc', stockName:'Lem PVC 1', category:'Lem',
+        targetKg:400, actualKg:400, status:'Selesai', stockAdded:true,
+        times:{instruksi:'07:40', cairan:'07:50', serbuk:'08:10', mixing:'08:25', selesai:'09:15'},
+        trouble:'',
+        troubleHistory:[],
+        note:'Sudah selesai & masuk stok Lem PVC 1.'
+      }
+    ],
     stocks: stocks,
     lemDispatches:[
-      {id:'ld_1', stockId:'stk_lem_pvc', stockName:'Lem PVC 1', date:t0, time:'09:00', kg:196, note:'Pengiriman tong ke-1 ke Coating'}
+      {id:'ld_1', stockId:'stk_lem_pvc', stockName:'Lem PVC 1', date:t0, time:'09:00', kg:196, beforeKg:596, afterKg:400, note:'Pengiriman tong ke-1 ke Coating'}
     ],
     sisaStocks:[
       {id:'sisa_1', layer:'Skin', formula:'Corona Skin', warna:'Campur (Untuk Hitam)', kg:85, lokasi:'Tong #14', date:t1, note:'Sisa coating kemarin, bagus untuk hitam'},
@@ -555,13 +597,41 @@ function normalizeState(raw){
   const s = (raw && typeof raw === 'object') ? raw : createSeedState(false);
   s.settings = Object.assign({}, base.settings, s.settings||{});
   if(!s.dailyRecaps || typeof s.dailyRecaps !== 'object') s.dailyRecaps = {};
-  ['briefingNotes','shift2Jobs','kips','stocks','lemDispatches','sisaStocks','doItems','formulas','folders','ideas','audit'].forEach(k=>{
+  ['briefingNotes','shift2Jobs','kips','lotBatches','stocks','lemDispatches','sisaStocks','doItems','formulas','folders','ideas','audit'].forEach(k=>{
     if(!Array.isArray(s[k])) s[k] = base[k];
   });
   s.folders.forEach(f=>{ if(!Array.isArray(f.entries)) f.entries = []; f.title = String(f.title||'Tanpa Nama'); });
   s.formulas.forEach(f=>{ if(!Array.isArray(f.items)) f.items = []; });
-  s.kips.forEach(k=>{ if(!k.times || typeof k.times !== 'object') k.times = {turun:'',coloring:'',acc:'',filtering:'',kirim:''}; if(typeof k.stockDeducted !== 'boolean') k.stockDeducted = true; if(!Array.isArray(k.troubleHistory)) k.troubleHistory = k.trouble ? [{stage:k.status||'Proses', time:(k.times&&(k.times.filtering||k.times.coloring||k.times.turun))||'', text:k.trouble}] : []; });
+  const normHist = (arr, fallbackTrouble, fallbackStage, fallbackTime) => {
+    let out = Array.isArray(arr) ? arr.filter(h=>h && h.text).map(h=>({
+      id: h.id || uid('th'),
+      stage: String(h.stage || fallbackStage || 'Proses'),
+      time: String(h.time || ''),
+      resolvedTime: String(h.resolvedTime || ''),
+      text: String(h.text || '')
+    })) : [];
+    if(fallbackTrouble && !out.some(h => h.text.toLowerCase() === String(fallbackTrouble).trim().toLowerCase() && !h.resolvedTime)){
+      out.push({id: uid('th'), stage: String(fallbackStage||'Proses'), time: String(fallbackTime||''), resolvedTime: '', text: String(fallbackTrouble).trim()});
+    }
+    return out;
+  };
+  s.kips.forEach(k=>{
+    if(!k.times || typeof k.times !== 'object') k.times = {turun:'',coloring:'',acc:'',filtering:'',kirim:''};
+    if(typeof k.stockDeducted !== 'boolean') k.stockDeducted = true;
+    k.troubleHistory = normHist(k.troubleHistory, k.trouble, k.status, k.times.filtering||k.times.coloring||k.times.turun);
+  });
+  s.lotBatches.forEach(b=>{
+    if(!b.times || typeof b.times !== 'object') b.times = {instruksi:'',cairan:'',serbuk:'',mixing:'',selesai:''};
+    if(typeof b.stockAdded !== 'boolean') b.stockAdded = (b.status === 'Selesai');
+    b.troubleHistory = normHist(b.troubleHistory, b.trouble, b.status, b.times.mixing||b.times.serbuk||b.times.cairan||b.times.instruksi);
+  });
   s.stocks.forEach(st=>{ st.name = String(st.name||'Obat'); });
+  s.briefingNotes.forEach(bn=>{
+    if(!bn.date) bn.date = todayISO();
+    if(!bn.audience) bn.audience = 'Semua Operator';
+    if(bn.done && !bn.doneDate) bn.doneDate = bn.date;
+    if(!bn.doneTime) bn.doneTime = '';
+  });
   return s;
 }
 
@@ -574,7 +644,7 @@ function loadInitialState(){
       return normalizeState(JSON.parse(raw));
     }
   }catch(e){}
-  return createSeedState(false);
+  return normalizeState(createSeedState(false));
 }
 
 let STATE = loadInitialState();
@@ -584,8 +654,19 @@ let UI = {
   kipFilter: 'ALL',
   kipDate: todayISO(),
   kipSearch: '',
+  lotFilter: 'ALL',
+  lotDate: todayISO(),
+  lotSearch: '',
   chartPeriod: '7d',
   chartMonth: todayISO().slice(0,7),
+  chartExactDate: todayISO(),
+  troubleSourceFilter: 'ALL',
+  troubleSearch: '',
+  troubleShowAllDates: false,
+  troubleShowAllRows: false,
+  archiveDate: todayISO(),
+  archiveTab: 'date',
+  archiveQuery: '',
   warnaCat: 'ALL',
   warnaSearch: '',
   openFolderId: null,
@@ -621,7 +702,7 @@ function syncIDB(data){
 function saveState(auditAction, auditDetail){
   if(auditAction){
     STATE.audit.unshift({ts: todayISO()+' '+nowTime(), action: auditAction, detail: auditDetail||''});
-    if(STATE.audit.length > 120) STATE.audit.length = 120;
+    if(STATE.audit.length > 500) STATE.audit.length = 500;
   }
   try{
     localStorage.setItem(STORE_KEY, JSON.stringify(STATE));
@@ -702,27 +783,119 @@ document.addEventListener('keydown', function(e){
 });
 
 // ===== BUSINESS LOGIC HELPERS =====
+function fmtTroubleTimeSpan(h){
+  if(!h) return '';
+  if(h.time && h.resolvedTime){
+    const dm = diffMinutes(h.time, h.resolvedTime);
+    return h.time + ' → ' + h.resolvedTime + (dm != null ? ' (' + fmtDuration(dm) + ')' : '');
+  }
+  return h.time || '';
+}
+
+function renderTroubleHistoryBox(histArr, activeTrouble){
+  const hist = Array.isArray(histArr) ? histArr : [];
+  if(!hist.length) return '';
+  return `<div class="hist-box">
+    <div class="hist-box-title">
+      <span>📋 Histori Kendala / Lost Time (${hist.length} catatan)</span>
+      <span style="font-weight:600;color:#92400e">Tersimpan permanen</span>
+    </div>
+    ${hist.map(h=>{
+      const isOpen = !h.resolvedTime && !!activeTrouble;
+      const span = fmtTroubleTimeSpan(h);
+      return `<div class="hist-item">
+        <div class="hist-item-meta">
+          <span class="badge ${isOpen?'b-red':'b-amber'}" style="font-size:10px;padding:2px 6px">${esc(h.stage||'Proses')}</span>
+          ${span ? `<span class="muted" style="font-size:11px">⏱️ ${esc(span)}</span>` : ''}
+          ${isOpen ? `<span class="badge b-red" style="font-size:9.5px;padding:1px 6px">AKTIF</span>` : `<span class="badge b-green" style="font-size:9.5px;padding:1px 6px">✓ Teratasi</span>`}
+        </div>
+        <div style="color:#1e293b">${esc(h.text)}</div>
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+
+function collectTroubleEventsForDate(iso){
+  const events = [];
+  // 1. Order KIP troubles (all stages preserved)
+  STATE.kips.filter(k => k.date === iso).forEach(k => {
+    const hist = Array.isArray(k.troubleHistory) ? k.troubleHistory : [];
+    hist.forEach(h => {
+      const txt = String(h.text||'').trim();
+      if(!txt) return;
+      const dm = (h.time && h.resolvedTime) ? diffMinutes(h.time, h.resolvedTime) : null;
+      events.push({
+        date: iso,
+        source: 'KIP',
+        ref: k.noKip + ' — ' + k.desain + ' ' + k.warna,
+        stage: h.stage || k.status || 'Proses',
+        timeSpan: fmtTroubleTimeSpan(h),
+        durationMins: dm || 0,
+        text: txt,
+        active: !h.resolvedTime && !!k.trouble
+      });
+    });
+  });
+  // 2. Lot Produksi Uncolor / Lem troubles (all stages preserved)
+  STATE.lotBatches.filter(b => b.date === iso).forEach(b => {
+    const hist = Array.isArray(b.troubleHistory) ? b.troubleHistory : [];
+    hist.forEach(h => {
+      const txt = String(h.text||'').trim();
+      if(!txt) return;
+      const dm = (h.time && h.resolvedTime) ? diffMinutes(h.time, h.resolvedTime) : null;
+      events.push({
+        date: iso,
+        source: 'LOT',
+        ref: b.lotNo + ' — ' + b.stockName + ' (' + b.category + ')',
+        stage: h.stage || b.status || 'Produksi',
+        timeSpan: fmtTroubleTimeSpan(h),
+        durationMins: dm || 0,
+        text: txt,
+        active: !h.resolvedTime && !!b.trouble
+      });
+    });
+  });
+  // 3. Rekap Harian Admin / Lapangan
+  const rec = STATE.dailyRecaps[iso];
+  if(rec && rec.detail){
+    events.push({
+      date: iso,
+      source: 'HARIAN',
+      ref: 'Catatan Rekap Harian',
+      stage: rec.statusNote || 'Catatan',
+      timeSpan: '',
+      text: rec.detail,
+      active: false
+    });
+  }
+  return events;
+}
+
+function getAllHistoryDates(){
+  const set = {};
+  STATE.kips.forEach(k => { if(k.date) set[k.date] = true; });
+  STATE.lotBatches.forEach(b => { if(b.date) set[b.date] = true; });
+  STATE.briefingNotes.forEach(n => { if(n.date) set[n.date] = true; if(n.doneDate) set[n.doneDate] = true; });
+  STATE.shift2Jobs.forEach(j => { if(j.date) set[j.date] = true; });
+  STATE.lemDispatches.forEach(d => { if(d.date) set[d.date] = true; });
+  STATE.ideas.forEach(i => { if(i.date) set[i.date] = true; });
+  STATE.folders.forEach(f => (f.entries||[]).forEach(e => { if(e.date) set[e.date] = true; }));
+  Object.keys(STATE.dailyRecaps||{}).forEach(d => { if(d) set[d] = true; });
+  return Object.keys(set).sort().reverse();
+}
+
 function getDayStats(iso){
   const dayKips = STATE.kips.filter(k => k.date === iso);
   const kipsDone = dayKips.filter(k => k.status === 'Kirim Coating');
   const kipMeter = kipsDone.reduce((a,k)=>a+(Number(k.meter)||0), 0);
   const kipKg = kipsDone.reduce((a,k)=>a+(Number(k.skinKg)||0)+(Number(k.baseKg)||0), 0);
-  const kipsTrouble = [];
+  const events = collectTroubleEventsForDate(iso);
   const troubleTags = [];
-  dayKips.forEach(k => {
-    const seen = {};
-    const hist = Array.isArray(k.troubleHistory) ? k.troubleHistory : [];
-    hist.forEach(h => {
-      const txt = (h && h.text) ? String(h.text).trim() : '';
-      if(!txt || seen[txt.toLowerCase()]) return;
-      seen[txt.toLowerCase()] = true;
-      kipsTrouble.push(k.noKip + ' (' + (h.stage||'Proses') + '): ' + txt);
-      troubleTags.push(txt);
-    });
-    if(k.trouble && !seen[String(k.trouble).trim().toLowerCase()]){
-      kipsTrouble.push(k.noKip + ' (' + k.status + '): ' + k.trouble);
-      troubleTags.push(String(k.trouble).trim());
-    }
+  const allTroubles = [];
+  events.forEach(ev => {
+    const prefix = ev.source==='HARIAN' ? '['+ev.stage+'] ' : '['+ev.source+' '+ev.ref+' • '+ev.stage+(ev.timeSpan?' '+ev.timeSpan:'')+'] ';
+    allTroubles.push(prefix + ev.text);
+    if(ev.source !== 'HARIAN') troubleTags.push(ev.text);
   });
   const rec = STATE.dailyRecaps[iso];
   let meter = kipMeter, kg = kipKg, source = 'Otomatis KIP';
@@ -737,9 +910,7 @@ function getDayStats(iso){
   }
   const statusNote = rec ? (rec.statusNote||'') : '';
   const detail = rec ? (rec.detail||'') : '';
-  const allTroubles = kipsTrouble.slice();
-  if(detail) allTroubles.push((statusNote?('['+statusNote+'] '):'') + detail);
-  return {iso, meter, kg, source, kipCount: kipsDone.length, statusNote, detail, troubles: allTroubles, troubleTags};
+  return {iso, meter, kg, source, kipCount: kipsDone.length, statusNote, detail, troubles: allTroubles, troubleTags, troubleEvents: events};
 }
 
 function getTroublePareto(periodStats){
@@ -755,7 +926,7 @@ function getTroublePareto(periodStats){
       else if(dl.includes('monyl') || dl.includes('saring')) counts['Monyl / Saringan'] = (counts['Monyl / Saringan']||0) + 1;
       else if(dl.includes('adjust') || dl.includes('warna') || dl.includes('pigmen')) counts['Adjust Warna / Pigmen'] = (counts['Adjust Warna / Pigmen']||0) + 1;
       else if(dl.includes('do') || dl.includes('bahan')) counts['Bahan Baku / DO'] = (counts['Bahan Baku / DO']||0) + 1;
-      else if(dl.includes('shift 2') || dl.includes('coating')) counts['Shift 2 Ketarik Coating'] = (counts['Shift 2 Ketarik Coating']||0) + 1;
+      else if(dl.includes('shift 2') || dl.includes('coating') || dl.includes('perbantu')) counts['Operator Diperbantukan'] = (counts['Operator Diperbantukan']||0) + 1;
       else counts['Kendala Lapangan Lain'] = (counts['Kendala Lapangan Lain']||0) + 1;
     }
   });
@@ -768,6 +939,8 @@ function getPeriodDates(){
     dates.push(todayISO());
   } else if(UI.chartPeriod === 'yesterday'){
     dates.push(offsetISO(-1));
+  } else if(UI.chartPeriod === 'date'){
+    dates.push(UI.chartExactDate || todayISO());
   } else if(UI.chartPeriod === '7d'){
     for(let i=6;i>=0;i--) dates.push(offsetISO(-i));
   } else {
@@ -791,7 +964,15 @@ function getPeriodDates(){
 }
 
 function getPeriodLabel(){
-  const map = {today:'Hari Ini ('+fmtDateID(todayISO())+')', yesterday:'Kemarin ('+fmtDateID(offsetISO(-1))+')', '7d':'7 Hari Terakhir', thisMonth:'Bulan Ini ('+todayISO().slice(0,7)+')', lastMonth:'Bulan Lalu', custom:'Bulan '+UI.chartMonth};
+  const map = {
+    today:'Hari Ini ('+fmtDateID(todayISO())+')',
+    yesterday:'Kemarin ('+fmtDateID(offsetISO(-1))+')',
+    date:'Tanggal '+fmtDateID(UI.chartExactDate||todayISO()),
+    '7d':'7 Hari Terakhir',
+    thisMonth:'Bulan Ini ('+todayISO().slice(0,7)+')',
+    lastMonth:'Bulan Lalu',
+    custom:'Bulan '+UI.chartMonth
+  };
   return map[UI.chartPeriod] || UI.chartPeriod;
 }
 
@@ -853,6 +1034,7 @@ OfflinePDF.prototype._esc = function(s){
       const map = {'—':'-','–':'-','•':'-','→':'->','≥':'>=','≤':'<=','×':'x','°':' deg','±':'+/-','“':'"','”':'"','’':"'"};
       return map[ch] || ' ';
     })
+    .replace(/\s{2,}/g, ' ')
     .replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
 };
 OfflinePDF.prototype._startNewPage = function(isFirst){
@@ -929,7 +1111,8 @@ OfflinePDF.prototype.table = function(headers, rows, colWidths){
   rows.forEach((r, ri) => {
     // Wrap each cell
     const cellLines = r.map((val, ci)=>{
-      const mc = Math.max(6, Math.floor((widths[ci]-8) / 4.4));
+      const cw = widths[ci] || (totalW / Math.max(1, n));
+      const mc = Math.max(6, Math.floor((cw - 8) / 4.4));
       const str = String(val==null?'-':val);
       const out = [];
       str.split('\n').forEach(part=>{
@@ -962,7 +1145,7 @@ OfflinePDF.prototype.table = function(headers, rows, colWidths){
       lines.forEach((ln, li)=>{
         this.curOps.push('0.1 0.13 0.18 rg BT /F1 8 Tf ' + (x+4).toFixed(1) + ' ' + (this.y - 10 - li*10).toFixed(1) + ' Td (' + this._esc(ln) + ') Tj ET');
       });
-      x += widths[ci];
+      x += (widths[ci] || (totalW / Math.max(1, n)));
     });
     this.y -= rowH;
   });
@@ -1222,6 +1405,44 @@ function render(){
 }
 
 // ----- TAB 1: BRIEFING -----
+function buildTroubleListHtml(dates, tHar){
+  const tq = (UI.troubleSearch||'').trim().toLowerCase();
+  const baseDates = UI.troubleShowAllDates ? getAllHistoryDates() : (dates || getPeriodDates()).slice().reverse();
+  const richEvents = [];
+  baseDates.forEach(d => {
+    const daySt = getDayStats(d);
+    (daySt.troubleEvents || []).forEach(ev => {
+      if(UI.troubleSourceFilter !== 'ALL' && ev.source !== UI.troubleSourceFilter) return;
+      if(tq){
+        const hay = (ev.date + ' ' + fmtDateID(ev.date) + ' ' + ev.ref + ' ' + ev.stage + ' ' + ev.text).toLowerCase();
+        if(!hay.includes(tq)) return;
+      }
+      richEvents.push(Object.assign({meter: daySt.meter}, ev));
+    });
+  });
+  const totMins = richEvents.reduce((a,ev)=>a+(Number(ev.durationMins)||0), 0);
+  const bannerHtml = totMins > 0 ? `<div class="alert alert-warn" style="padding:6px 10px;margin:0 0 8px"><b>⏱️ Total Durasi Lost Time Terukur: ${fmtDuration(totMins)}</b> (dari kendala yang sudah selesai)</div>` : '';
+  const shown = UI.troubleShowAllRows ? richEvents : richEvents.slice(0, 12);
+  const listHtml = shown.length ? shown.map(ev=>{
+    const srcCls = ev.source==='KIP' ? 'b-blue' : (ev.source==='LOT' ? 'b-purple' : 'b-gray');
+    const srcLbl = ev.source==='KIP' ? 'Order KIP' : (ev.source==='LOT' ? 'Lot Uncolor/Lem' : 'Rekap Harian');
+    return `<div class="item-row" style="padding:9px 11px">
+      <div class="flex-between">
+        <div class="flex-wrap" style="gap:4px">
+          <span class="bold small">${fmtDateID(ev.date)}</span>
+          <span class="badge ${srcCls}" style="font-size:10px">${srcLbl}</span>
+          <span class="badge ${ev.active?'b-red':'b-amber'}" style="font-size:10px">${esc(ev.stage)}</span>
+        </div>
+        ${ev.timeSpan ? `<span class="muted" style="font-size:11px">⏱️ ${esc(ev.timeSpan)}</span>` : `<span class="badge ${ev.meter>=tHar?'b-green':'b-amber'}" style="font-size:10px">${fmtNum(ev.meter,0)} m</span>`}
+      </div>
+      <div class="small bold" style="margin-top:4px;color:var(--navy)">${esc(ev.ref)}</div>
+      <div class="small" style="margin-top:2px;color:#334155">${esc(ev.text)}</div>
+    </div>`;
+  }).join('') + (richEvents.length > 12 ? `<button class="btn btn-soft btn-xs btn-block" style="margin-top:6px" onclick="UI.troubleShowAllRows=!UI.troubleShowAllRows;render()">${UI.troubleShowAllRows?'Ringkas Tampilan':'Lihat Semua '+richEvents.length+' Histori Trouble'}</button>` : '')
+  : '<div class="empty-box">Belum ada histori trouble pada filter/periode ini. Ketuk "Semua Waktu" atau pilih Bulan/Tanggal di atas untuk melihat arsip lama.</div>';
+  return {count: richEvents.length, bannerHtml, listHtml};
+}
+
 function renderBriefing(){
   const t0 = todayISO();
   const t1 = offsetISO(-1);
@@ -1259,8 +1480,9 @@ function renderBriefing(){
         <div style="font-size:11px;color:#fbbf24;font-weight:800;letter-spacing:.5px">EVALUASI BRIEFING JAM 08.00</div>
         <div style="font-size:17px;font-weight:900;margin-top:2px">${fmtDateID(t0)}</div>
       </div>
-      <div class="flex-row" style="gap:6px">
-        <button class="btn btn-xs" style="background:#059669;color:#fff" onclick="copyBriefingWA()" title="Salin ringkasan siap kirim ke atasan">📲 WA Atasan</button>
+      <div class="flex-row" style="gap:5px">
+        <button class="btn btn-xs" style="background:#059669;color:#fff" onclick="copyBriefingWA()" title="Salin ringkasan siap kirim ke atasan">📲 WA</button>
+        <button class="btn btn-xs" style="background:#7c3aed;color:#fff" onclick="UI.archiveTab='date';openDailyArchiveModal()" title="Cek rekap lengkap tanggal mana saja">📅 Arsip</button>
         <button class="btn btn-xs" style="background:rgba(255,255,255,.16);color:#fff" onclick="openRecapModal('${t1}')">✏️ Rekap</button>
       </div>
     </div>
@@ -1307,10 +1529,16 @@ function renderBriefing(){
     return {id: sid, name: st?st.name:'Uncolor', need, have, diff: have - need};
   }).filter(x => x.diff < 0);
 
-  html += `<div class="grid-3" style="margin-bottom:12px">
+  const activeLotsAll = STATE.lotBatches.filter(b => b.status !== 'Selesai');
+  const troubleLotsAll = activeLotsAll.filter(b => !!b.trouble);
+  html += `<div class="grid-2" style="margin-bottom:12px">
     <div class="stat-box" onclick="UI.tab='kip';UI.kipDate='${t0}';UI.kipFilter='${troubleKips.length?'Kendala':'ALL'}';render()">
       <div class="stat-num" style="color:${troubleKips.length?'#dc2626':'#2563eb'}">${activeKips.length}</div>
       <div class="stat-lbl">KIP Jalan${troubleKips.length?' ('+troubleKips.length+' ⚠️)':''}</div>
+    </div>
+    <div class="stat-box" onclick="UI.tab='dapur';UI.dapurSub='lot';UI.lotDate='';UI.lotFilter='${troubleLotsAll.length?'Kendala':'ALL'}';render()">
+      <div class="stat-num" style="color:${troubleLotsAll.length?'#dc2626':'#0284c7'}">${activeLotsAll.length}</div>
+      <div class="stat-lbl">Lot Uncolor/Lem${troubleLotsAll.length?' ('+troubleLotsAll.length+' ⚠️)':''}</div>
     </div>
     <div class="stat-box" onclick="UI.tab='dapur';UI.dapurSub='stok';render()">
       <div class="stat-num" style="color:${lowStocks.length?'#d97706':'#059669'}">${lowStocks.length}</div>
@@ -1355,10 +1583,12 @@ function renderBriefing(){
         ['7d','7 Hari'],
         ['thisMonth','Bulan Ini'],
         ['lastMonth','Bulan Lalu'],
-        ['custom','Pilih Bulan']
+        ['custom','Pilih Bulan'],
+        ['date','Pilih Tanggal']
       ].map(([k,l])=>`<button class="subtab ${UI.chartPeriod===k?'active':''}" onclick="setChartPeriod('${k}')">${l}</button>`).join('')}
     </div>
-    ${UI.chartPeriod==='custom' ? `<div class="field"><input type="month" value="${esc(UI.chartMonth)}" onchange="UI.chartMonth=this.value;render()"></div>` : ''}
+    ${UI.chartPeriod==='custom' ? `<div class="field"><label>Pilih Bulan & Tahun</label><input type="month" value="${esc(UI.chartMonth)}" onchange="UI.chartMonth=this.value;render()"></div>` : ''}
+    ${UI.chartPeriod==='date' ? `<div class="field"><label>Pilih Tanggal Spesifik (Bulan/Tahun Berapa Saja)</label><input type="date" value="${esc(UI.chartExactDate)}" onchange="UI.chartExactDate=this.value;render()"></div>` : ''}
     <canvas id="briefChart" class="chart-canvas"></canvas>
     <div class="grid-3" style="margin-top:10px;text-align:center">
       <div style="background:#f8fafc;padding:7px;border-radius:9px;border:1px solid var(--border)">
@@ -1376,24 +1606,39 @@ function renderBriefing(){
     </div>
   </div>`;
 
-  // Papan Poin Briefing Pagi
+  // Papan Poin Briefing Pagi (Aktif & Hari Ini + Tombol Arsip Bukti Penyampaian)
+  const activeNotes = notes.filter(n => !n.done || n.doneDate === t0 || n.date === t0);
+  const archivedNotesCount = notes.filter(n => n.done && n.doneDate !== t0 && n.date !== t0).length;
   html += `<div class="card">
     <div class="card-title">
       <span>📣 Papan Bahan Briefing (08.00)</span>
-      <button class="btn btn-dark btn-xs" onclick="openBriefingNoteModal()">+ Poin</button>
+      <div class="flex-row" style="gap:5px">
+        <button class="btn btn-soft btn-xs" onclick="openBriefingArchiveModal()">📚 Arsip (${notes.filter(n=>n.done).length})</button>
+        <button class="btn btn-dark btn-xs" onclick="openBriefingNoteModal()">+ Poin</button>
+      </div>
     </div>
-    ${notes.length ? notes.map(n=>`
+    ${activeNotes.length ? activeNotes.map(n=>`
       <div class="check-item">
         <input type="checkbox" ${n.done?'checked':''} onchange="toggleBriefingNote('${n.id}')">
         <div style="flex:1">
           <div class="flex-between">
-            <span class="badge ${n.cat==='Arahan Atasan'?'b-red':(n.cat==='Evaluasi Kemarin'?'b-amber':'b-blue')}">${esc(n.cat)}</span>
-            <button class="btn btn-xs muted" onclick="deleteBriefingNote('${n.id}')">🗑️</button>
+            <div class="flex-wrap" style="gap:4px">
+              <span class="badge ${n.cat==='Arahan Atasan'?'b-red':(n.cat==='Evaluasi Kemarin'?'b-amber':(n.cat==='Aturan / Info Baru'?'b-purple':'b-blue'))}">${esc(n.cat)}</span>
+              ${n.audience ? `<span class="badge b-gray" style="font-size:10px">${esc(n.audience)}</span>` : ''}
+            </div>
+            <div class="flex-row" style="gap:2px">
+              <button class="btn btn-xs muted" onclick="openBriefingNoteModal('${n.id}')">✏️</button>
+              <button class="btn btn-xs muted" onclick="deleteBriefingNote('${n.id}')">🗑️</button>
+            </div>
           </div>
           <div style="margin-top:4px" class="${n.done?'done-text':''}">${esc(n.text)}</div>
+          <div class="muted" style="font-size:11px;margin-top:3px">
+            ${n.done ? `<span style="color:#059669;font-weight:700">✓ Sudah disampaikan: ${fmtDateID(n.doneDate||n.date)}${n.doneTime?' jam '+esc(n.doneTime):''}</span>` : `Dicatat: ${fmtDateID(n.date)}`}
+          </div>
         </div>
       </div>
-    `).join('') : '<div class="empty-box">Belum ada poin briefing. Titip bahan briefing hari ini untuk dibacakan besok jam 08.00.</div>'}
+    `).join('') : '<div class="empty-box">Belum ada poin briefing aktif. Titip bahan briefing atau aturan baru agar terekam permanen di arsip.</div>'}
+    ${archivedNotesCount ? `<div class="muted" style="margin-top:6px;text-align:center">Ada ${archivedNotesCount} materi briefing tanggal sebelumnya tersimpan di <b>📚 Arsip</b>.</div>` : ''}
   </div>`;
 
   // Job List Shift 2
@@ -1424,35 +1669,50 @@ function renderBriefing(){
     `).join('') : '<div class="empty-box">Belum ada pembagian tugas untuk Shift 2 hari ini.</div>'}
   </div>`;
 
-  // Rekap Lost Time / Trouble & Faktor Lancar + Pareto Frekuensi
+  // Rekap Lost Time & Arsip Histori Trouble Lengkap (KIP + Lot Uncolor/Lem + Rekap Harian)
   const pareto = getTroublePareto(periodStats);
+  const trData = buildTroubleListHtml(dates, tHar);
+
   html += `<div class="card">
     <div class="card-title">
-      <span>⏱️ Rekap Lost Time & Analisis Kendala</span>
+      <span>⏱️ Histori Trouble & Lost Time (<span id="troubleCountNum">${trData.count}</span>)</span>
       <button class="btn btn-soft btn-xs" onclick="openRecapModal('${t0}')">+ Catat Hari Ini</button>
     </div>
+    <div id="troubleTotBanner">${trData.bannerHtml}</div>
     ${pareto.length ? `<div style="margin-bottom:9px">
       <div class="section-label">Kendala Terbanyak (${esc(getPeriodLabel())})</div>
       <div class="flex-wrap">
         ${pareto.slice(0,6).map(p=>`<span class="badge b-red">${esc(p.label)}: <b>${p.count}x</b></span>`).join('')}
       </div>
     </div>` : ''}
-    ${troubleLogs.length ? troubleLogs.slice(0,8).map(tr=>`
-      <div class="item-row" style="padding:9px 11px">
-        <div class="flex-between">
-          <span class="bold small">${fmtDateID(tr.date)}</span>
-          <span class="badge ${tr.meter>=tHar?'b-green':'b-amber'}">${fmtNum(tr.meter,0)} m</span>
-        </div>
-        <div class="small" style="margin-top:4px;color:#334155">${esc(tr.text)}</div>
-      </div>
-    `).join('') : '<div class="empty-box">Belum ada catatan trouble/lost time pada periode ini.</div>'}
+    <div class="subtabs" style="margin-bottom:7px">
+      ${[['ALL','Semua'],['KIP','Order KIP'],['LOT','Lot Uncolor/Lem'],['HARIAN','Rekap Harian']].map(([k,l])=>
+        `<button class="subtab ${UI.troubleSourceFilter===k?'active':''}" onclick="UI.troubleSourceFilter='${k}';render()">${l}</button>`
+      ).join('')}
+    </div>
+    <div class="flex-row" style="margin-bottom:9px">
+      <input id="troubleSearchInput" type="text" placeholder="Cari trouble, tanggal (mis: Des 2026), tong, monyl..." value="${esc(UI.troubleSearch||'')}" oninput="updateTroubleSearch(this.value)" style="flex:1;padding:7px 10px;font-size:12.5px">
+      <button id="troubleClearBtn" class="btn btn-soft btn-xs" style="display:${UI.troubleSearch?'inline-flex':'none'}" onclick="UI.troubleSearch='';render()" title="Bersihkan pencarian">✕</button>
+      <button class="btn ${UI.troubleShowAllDates?'btn-dark':'btn-soft'} btn-xs" onclick="UI.troubleShowAllDates=!UI.troubleShowAllDates;render()" style="white-space:nowrap">${UI.troubleShowAllDates?'📅 Semua Waktu':'📅 Sesuai Grafik'}</button>
+    </div>
+    <div id="troubleListWrap">${trData.listHtml}</div>
   </div>`;
+
+  // Pengingat Backup Halus (muncul hanya jika >= 7 hari belum Export Backup dan sudah ada data nyata)
+  const totalRecords = STATE.kips.length + STATE.lotBatches.length + STATE.folders.length + STATE.ideas.length;
+  const daysSinceBackup = STATE.settings.lastBackupDate ? daysBetweenISO(STATE.settings.lastBackupDate, t0) : 999;
+  if(totalRecords >= 4 && daysSinceBackup >= 7){
+    html += `<div class="alert alert-info" style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+      <div class="small"><b>🛡️ Amankan Data Offline:</b> ${STATE.settings.lastBackupDate ? ('Terakhir backup ' + daysSinceBackup + ' hari lalu.') : 'Belum pernah Export Backup.'}</div>
+      <button class="btn btn-primary btn-xs" onclick="exportBackupJSON()" style="white-space:nowrap">⬇️ Backup</button>
+    </div>`;
+  }
 
   return html;
 }
 
 // ----- TAB 2: ORDER KIP -----
-function renderKip(){
+function buildKipBodyHtml(){
   const kq = (UI.kipSearch||'').trim().toLowerCase();
   const listAll = STATE.kips.filter(k => {
     if(UI.kipDate && k.date !== UI.kipDate) return false;
@@ -1476,32 +1736,13 @@ function renderKip(){
     if(UI.kipFilter === 'Kendala') return !!k.trouble && k.status!=='Kirim Coating';
     return k.status === UI.kipFilter;
   });
-
   const nextLabel = {
     'Antri/Turun':'▶ Mulai Coloring',
     'Coloring':'⏳ Minta ACC',
     'Tunggu ACC':'✓ ACC & Filtering',
     'Filtering':'🚚 Kirim ke Coating'
   };
-
-  let html = `<div class="card">
-    <div class="flex-between" style="margin-bottom:10px">
-      <div>
-        <div class="bold" style="font-size:15px">Kontrol Order KIP & Coloring</div>
-        <div class="muted">Input cepat 15 detik, update progres 1 ketuk</div>
-      </div>
-      <button class="btn btn-primary btn-sm" onclick="openKipModal()">+ Order KIP</button>
-    </div>
-    <div class="flex-row" style="margin-bottom:8px">
-      <input type="date" value="${esc(UI.kipDate)}" onchange="UI.kipDate=this.value;render()" style="flex:1">
-      <button class="btn ${UI.kipDate===todayISO()?'btn-dark':'btn-soft'} btn-xs" onclick="UI.kipDate=todayISO();render()">Hari Ini</button>
-      <button class="btn ${UI.kipDate===offsetISO(1)?'btn-dark':'btn-soft'} btn-xs" onclick="UI.kipDate=offsetISO(1);render()">Besok</button>
-      <button class="btn ${UI.kipDate===''?'btn-dark':'btn-soft'} btn-xs" onclick="UI.kipDate='';render()">Semua</button>
-    </div>
-    <div style="margin-bottom:10px">
-      <input id="kipSearchInput" type="text" placeholder="Cari No. KIP, Desain, atau Warna..." value="${esc(UI.kipSearch||'')}" oninput="updateKipSearch(this.value)" style="padding:8px 11px;font-size:13px">
-    </div>
-    <div class="grid-3">
+  let h = `<div class="grid-3">
       <div class="stat-box ${UI.kipFilter==='Antri/Turun'?'active':''}" onclick="setKipFilter('Antri/Turun')">
         <div class="stat-num" style="color:#475569">${counts['Antri/Turun']}</div>
         <div class="stat-lbl">Turun Order</div>
@@ -1527,69 +1768,100 @@ function renderKip(){
         <div class="stat-lbl">Kirim Coating</div>
       </div>
     </div>
-    ${UI.kipFilter!=='ALL' ? `<div style="margin-top:8px"><button class="btn btn-soft btn-xs" onclick="setKipFilter('ALL')">Tampilkan Semua (${counts.ALL})</button></div>` : ''}
-  </div>`;
+    ${UI.kipFilter!=='ALL' ? `<div style="margin-top:8px"><button class="btn btn-soft btn-xs" onclick="setKipFilter('ALL')">Tampilkan Semua (${counts.ALL})</button></div>` : ''}`;
 
+  let cards = '';
   if(!filtered.length){
-    html += `<div class="empty-box">Belum ada Order KIP untuk filter/tanggal ini.<br><button class="btn btn-primary btn-sm" style="margin-top:10px" onclick="openKipModal()">+ Input Order KIP Pertama</button></div>`;
-    return html;
-  }
-
-  filtered.forEach(k => {
-    const bCls = k.status==='Kirim Coating'?'b-green':(k.status==='Filtering'?'b-amber':(k.status==='Tunggu ACC'?'b-purple':(k.status==='Coloring'?'b-blue':'b-gray')));
-    const matchedFolders = findMatchingFolders(k.desain, k.warna, [k.skinSourceName, k.baseSourceName]);
-    const t = k.times || {};
-    html += `<div class="card" style="border-left:4px solid ${k.trouble && k.status!=='Kirim Coating' ? '#dc2626' : (k.status==='Kirim Coating'?'#059669':'#2563eb')}">
-      <div class="flex-between">
-        <div>
-          <span class="bold" style="font-size:15px">${esc(k.desain)} — ${esc(k.warna)}</span>
-          <div class="muted">${esc(k.noKip)} • ${fmtDateID(k.date)} • <b>${fmtNum(k.meter,0)} m</b></div>
+    cards = `<div class="empty-box">Belum ada Order KIP untuk filter/tanggal ini.<br><button class="btn btn-primary btn-sm" style="margin-top:10px" onclick="openKipModal()">+ Input Order KIP Pertama</button></div>`;
+  } else {
+    filtered.forEach(k => {
+      const bCls = k.status==='Kirim Coating'?'b-green':(k.status==='Filtering'?'b-amber':(k.status==='Tunggu ACC'?'b-purple':(k.status==='Coloring'?'b-blue':'b-gray')));
+      const matchedFolders = findMatchingFolders(k.desain, k.warna, [k.skinSourceName, k.baseSourceName]);
+      const t = k.times || {};
+      cards += `<div class="card" style="border-left:4px solid ${k.trouble && k.status!=='Kirim Coating' ? '#dc2626' : (k.status==='Kirim Coating'?'#059669':'#2563eb')}">
+        <div class="flex-between">
+          <div>
+            <span class="bold" style="font-size:15px">${esc(k.desain)} — ${esc(k.warna)}</span>
+            <div class="muted">${esc(k.noKip)} • ${fmtDateID(k.date)} • <b>${fmtNum(k.meter,0)} m</b></div>
+          </div>
+          <span class="badge ${bCls}">${esc(k.status)}</span>
         </div>
-        <span class="badge ${bCls}">${esc(k.status)}</span>
-      </div>
-      <div class="flex-wrap" style="margin-top:7px">
-        <span class="badge b-gray">Skin: ${fmtNum(k.skinKg,0)} kg (${esc(k.skinSourceName||'-')})</span>
-        <span class="badge b-gray">Base: ${fmtNum(k.baseKg,0)} kg (${esc(k.baseSourceName||'-')})</span>
-        ${k.accBy ? `<span class="badge b-green">ACC: ${esc(k.accBy)}</span>` : ''}
-        ${k.trouble ? `<span class="badge b-red">⚠️ ${esc(k.trouble)}</span>` : ((k.troubleHistory && k.troubleHistory.length) ? `<span class="badge b-amber">⏱️ Riwayat: ${esc(k.troubleHistory.map(h=>h.text).join(', '))}</span>` : '')}
-      </div>
-      ${matchedFolders.length ? `<div class="alert alert-warn" style="padding:7px 10px;margin:8px 0 4px">
-        <b>📘 Ada ${matchedFolders.length} Catatan di Buku Warna!</b>
-        <button class="btn btn-soft-amber btn-xs" style="margin-left:6px" onclick="openFolderDirect('${matchedFolders[0].id}')">Lihat Catatan</button>
-      </div>` : ''}
-      ${k.note ? `<div class="small" style="margin-top:6px;color:#334155">📝 ${esc(k.note)}</div>` : ''}
-      <div class="time-strip">
-        ${t.turun?`<span class="time-chip">Turun <b>${esc(t.turun)}</b></span>`:''}
-        ${t.coloring?`<span class="time-chip">Coloring <b>${esc(t.coloring)}</b></span>`:''}
-        ${t.acc?`<span class="time-chip">ACC <b>${esc(t.acc)}</b></span>`:''}
-        ${t.filtering?`<span class="time-chip">Filter <b>${esc(t.filtering)}</b></span>`:''}
-        ${t.kirim?`<span class="time-chip">Kirim <b>${esc(t.kirim)}</b></span>`:''}
-        ${(t.turun && t.kirim) ? `<span class="time-chip" style="background:#ecfdf5;border-color:#a7f3d0;color:#065f46">Total <b>${fmtDuration(diffMinutes(t.turun, t.kirim))}</b></span>` : ((t.coloring && t.acc) ? `<span class="time-chip" style="background:#eff6ff;border-color:#bfdbfe;color:#1e40af">Match <b>${fmtDuration(diffMinutes(t.coloring, t.acc))}</b></span>` : '')}
-      </div>
-      <div class="flex-wrap" style="margin-top:10px">
-        ${nextLabel[k.status] ? `<button class="btn btn-primary btn-xs" onclick="advanceKip('${k.id}')">${nextLabel[k.status]}</button>` : ''}
-        ${(!k.stockDeducted && (k.skinKg>0 || k.baseKg>0) && (k.skinSourceId || k.baseSourceId)) ? `<button class="btn btn-soft-green btn-xs" onclick="deductKipStockNow('${k.id}')">🛢️ Potong Stok Sekarang</button>` : ''}
-        ${k.status!=='Kirim Coating' ? `<button class="btn btn-soft-red btn-xs" onclick="openKipTroubleModal('${k.id}')">⚠️ Kendala / Tong</button>` : ''}
-        <button class="btn btn-soft btn-xs" onclick="openKipModal('${k.id}')">✏️ Edit</button>
-        <button class="btn btn-soft-amber btn-xs" onclick="openQuickColorNoteFromKip('${k.id}')">📘 Catat Warna/Printing</button>
-        <button class="btn btn-xs muted" onclick="deleteKip('${k.id}')">🗑️</button>
-      </div>
-    </div>`;
-  });
+        <div class="flex-wrap" style="margin-top:7px">
+          <span class="badge b-gray">Skin: ${fmtNum(k.skinKg,0)} kg (${esc(k.skinSourceName||'-')})</span>
+          <span class="badge b-gray">Base: ${fmtNum(k.baseKg,0)} kg (${esc(k.baseSourceName||'-')})</span>
+          ${k.accBy ? `<span class="badge b-green">ACC: ${esc(k.accBy)}</span>` : ''}
+          ${k.trouble ? `<span class="badge b-red">⚠️ Aktif: ${esc(k.trouble)}</span>` : ''}
+        </div>
+        ${renderTroubleHistoryBox(k.troubleHistory, k.trouble)}
+        ${matchedFolders.length ? `<div class="alert alert-warn" style="padding:7px 10px;margin:8px 0 4px">
+          <b>📘 Ada ${matchedFolders.length} Catatan di Buku Warna!</b>
+          <button class="btn btn-soft-amber btn-xs" style="margin-left:6px" onclick="openFolderDirect('${matchedFolders[0].id}')">Lihat Catatan</button>
+        </div>` : ''}
+        ${k.note ? `<div class="small" style="margin-top:6px;color:#334155">📝 ${esc(k.note)}</div>` : ''}
+        <div class="time-strip">
+          ${t.turun?`<span class="time-chip">Turun <b>${esc(t.turun)}</b></span>`:''}
+          ${t.coloring?`<span class="time-chip">Coloring <b>${esc(t.coloring)}</b></span>`:''}
+          ${t.acc?`<span class="time-chip">ACC <b>${esc(t.acc)}</b></span>`:''}
+          ${t.filtering?`<span class="time-chip">Filter <b>${esc(t.filtering)}</b></span>`:''}
+          ${t.kirim?`<span class="time-chip">Kirim <b>${esc(t.kirim)}</b></span>`:''}
+          ${(t.turun && t.kirim) ? `<span class="time-chip" style="background:#ecfdf5;border-color:#a7f3d0;color:#065f46">Total <b>${fmtDuration(diffMinutes(t.turun, t.kirim))}</b></span>` : ((t.coloring && t.acc) ? `<span class="time-chip" style="background:#eff6ff;border-color:#bfdbfe;color:#1e40af">Match <b>${fmtDuration(diffMinutes(t.coloring, t.acc))}</b></span>` : '')}
+        </div>
+        <div class="flex-wrap" style="margin-top:10px">
+          ${nextLabel[k.status] ? `<button class="btn btn-primary btn-xs" onclick="advanceKip('${k.id}')">${nextLabel[k.status]}</button>` : ''}
+          ${(!k.stockDeducted && (k.skinKg>0 || k.baseKg>0) && (k.skinSourceId || k.baseSourceId)) ? `<button class="btn btn-soft-green btn-xs" onclick="deductKipStockNow('${k.id}')">🛢️ Potong Stok Sekarang</button>` : ''}
+          <button class="btn ${k.status==='Kirim Coating'?'btn-soft-amber':'btn-soft-red'} btn-xs" onclick="openKipTroubleModal('${k.id}')">${k.status==='Kirim Coating'?'📋 Histori Kendala':'⚠️ Kendala / Tong'}</button>
+          <button class="btn btn-soft btn-xs" onclick="openKipModal('${k.id}')">✏️ Edit</button>
+          <button class="btn btn-soft-blue btn-xs" onclick="repeatKipModal('${k.id}')" title="Buat order baru dengan desain, warna & kg yang sama">🔁 Repeat</button>
+          <button class="btn btn-soft-amber btn-xs" onclick="openQuickColorNoteFromKip('${k.id}')">📘 Catat Warna/Printing</button>
+          <button class="btn btn-xs muted" onclick="deleteKip('${k.id}')">🗑️</button>
+        </div>
+      </div>`;
+    });
+  }
+  return {statsHtml: h, cardsHtml: cards};
+}
 
-  return html;
+function renderKip(){
+  const kb = buildKipBodyHtml();
+  return `<div class="card">
+    <div class="flex-between" style="margin-bottom:10px">
+      <div>
+        <div class="bold" style="font-size:15px">Kontrol Order KIP & Coloring</div>
+        <div class="muted">Input cepat 15 detik, update progres 1 ketuk</div>
+      </div>
+      <div class="flex-row" style="gap:5px">
+        <button class="btn btn-soft-green btn-xs" onclick="copyKipListWA()">📲 WA</button>
+        <button class="btn btn-primary btn-sm" onclick="openKipModal()">+ Order KIP</button>
+      </div>
+    </div>
+    <div class="flex-row" style="margin-bottom:8px">
+      <input type="date" value="${esc(UI.kipDate)}" onchange="UI.kipDate=this.value;render()" style="flex:1">
+      <button class="btn ${UI.kipDate===todayISO()?'btn-dark':'btn-soft'} btn-xs" onclick="UI.kipDate=todayISO();render()">Hari Ini</button>
+      <button class="btn ${UI.kipDate===offsetISO(1)?'btn-dark':'btn-soft'} btn-xs" onclick="UI.kipDate=offsetISO(1);render()">Besok</button>
+      <button class="btn ${UI.kipDate===''?'btn-dark':'btn-soft'} btn-xs" onclick="UI.kipDate='';render()">Semua</button>
+    </div>
+    <div class="flex-row" style="margin-bottom:10px">
+      <input id="kipSearchInput" type="text" placeholder="Cari No. KIP, Desain, atau Warna..." value="${esc(UI.kipSearch||'')}" oninput="updateKipSearch(this.value)" style="flex:1;padding:8px 11px;font-size:13px">
+      <button id="kipClearBtn" class="btn btn-soft btn-sm" style="display:${UI.kipSearch?'inline-flex':'none'}" onclick="UI.kipSearch='';render()" title="Bersihkan pencarian">✕</button>
+    </div>
+    <div id="kipStatsWrap">${kb.statsHtml}</div>
+  </div>
+  <div id="kipCardsWrap">${kb.cardsHtml}</div>`;
 }
 
 // ----- TAB 3: DAPUR & DO -----
 function renderDapur(){
+  const activeLots = STATE.lotBatches.filter(b => b.status !== 'Selesai').length;
   let html = `<div class="subtabs">
     <button class="subtab ${UI.dapurSub==='stok'?'active':''}" onclick="UI.dapurSub='stok';render()">🛢️ Uncolor & Lem</button>
+    <button class="subtab ${UI.dapurSub==='lot'?'active':''}" onclick="UI.dapurSub='lot';render()">🏭 Lot Produksi${activeLots?' ('+activeLots+')':''}</button>
     <button class="subtab ${UI.dapurSub==='sisa'?'active':''}" onclick="UI.dapurSub='sisa';render()">♻️ Obat Sisa (${STATE.sisaStocks.length})</button>
     <button class="subtab ${UI.dapurSub==='do'?'active':''}" onclick="UI.dapurSub='do';render()">📦 Ceklist DO Pagi</button>
     <button class="subtab ${UI.dapurSub==='formula'?'active':''}" onclick="UI.dapurSub='formula';render()">🧮 Formula PHR & %</button>
   </div>`;
 
   if(UI.dapurSub === 'stok') html += renderDapurStok();
+  else if(UI.dapurSub === 'lot') html += renderDapurLot();
   else if(UI.dapurSub === 'sisa') html += renderDapurSisa();
   else if(UI.dapurSub === 'do') html += renderDapurDO();
   else html += renderDapurFormula();
@@ -1598,14 +1870,20 @@ function renderDapur(){
 }
 
 function renderDapurStok(){
+  const t0 = todayISO();
   const uncs = STATE.stocks.filter(s=>s.category==='Uncolor');
   const lems = STATE.stocks.filter(s=>s.category==='Lem');
+  const activeLots = STATE.lotBatches.filter(b => b.status !== 'Selesai');
+
   const renderCard = (s) => {
     const kg = Number(s.kg)||0;
     const min = Number(s.minKg)||100;
     const stBadge = kg <= 0 ? '<span class="badge b-red">KOSONG</span>' : (kg <= min ? '<span class="badge b-amber">MENIPIS</span>' : '<span class="badge b-green">AMAN</span>');
     const fld = STATE.folders.find(f => f.title.toLowerCase() === s.name.toLowerCase());
     const pinCount = fld ? (fld.entries||[]).filter(e=>e.pinned).length : 0;
+    const runningLot = activeLots.find(b => b.stockId === s.id);
+    const lemTodayTaken = s.category==='Lem' ? STATE.lemDispatches.filter(d => d.stockId===s.id && d.date===t0).reduce((a,d)=>a+(Number(d.kg)||0),0) : 0;
+
     return `<div class="item-row">
       <div class="flex-between">
         <div>
@@ -1617,21 +1895,38 @@ function renderDapurStok(){
       <div class="flex-between" style="margin-top:6px">
         <div>
           <span style="font-size:19px;font-weight:900;color:var(--navy)">${fmtNum(kg,0)} kg</span>
-          <span class="muted"> / min ${fmtNum(min,0)} kg</span>
+          <span class="muted"> (Stok Sekarang / min ${fmtNum(min,0)} kg)</span>
         </div>
         ${s.planKg>0 ? `<span class="badge b-blue">Rencana: +${fmtNum(s.planKg,0)} kg</span>` : ''}
       </div>
+      ${s.category==='Lem' && lemTodayTaken>0 ? `<div class="small" style="margin-top:4px;color:#1d4ed8">🚚 Diambil hari ini: <b>${fmtNum(lemTodayTaken,0)} kg</b> • Sisa sekarang: <b>${fmtNum(kg,0)} kg</b></div>` : ''}
+      ${runningLot ? `<div class="alert alert-info" style="padding:5px 8px;margin:6px 0 2px;cursor:pointer" data-ldate="${esc(runningLot.date||'')}" onclick="UI.dapurSub='lot';UI.lotDate=this.dataset.ldate;UI.lotFilter='ALL';render()">
+        🏭 Sedang dibuat: <b>${esc(runningLot.lotNo)}</b> (${fmtNum(runningLot.targetKg,0)} kg) — Tahap <b>${esc(runningLot.status)}</b>${runningLot.trouble?' • ⚠️ '+esc(runningLot.trouble):''} →
+      </div>` : ''}
       ${s.note ? `<div class="muted" style="margin-top:4px">${esc(s.note)}</div>` : ''}
       <div class="flex-wrap" style="margin-top:9px">
-        <button class="btn btn-soft-green btn-xs" onclick="openStockAdjustModal('${s.id}','add')">+ Produksi / Tambah</button>
-        ${s.category==='Lem' ? `<button class="btn btn-soft-blue btn-xs" onclick="openLemDispatchModal('${s.id}')">🚚 Kirim Tong Coating</button>` : ''}
-        <button class="btn btn-soft btn-xs" onclick="openStockAdjustModal('${s.id}','set')">✏️ Koreksi / Rencana</button>
+        <button class="btn btn-primary btn-xs" onclick="openLotModal(null,'${s.id}')">🏭 Buat Lot Baru</button>
+        <button class="btn btn-soft-green btn-xs" onclick="openStockAdjustModal('${s.id}','add')">+ Tambah Cepat</button>
+        ${s.category==='Lem' ? `<button class="btn btn-soft-blue btn-xs" onclick="openLemDispatchModal('${s.id}')">🚚 Ambil / Kirim Lem</button>` : ''}
+        <button class="btn btn-soft btn-xs" onclick="openStockAdjustModal('${s.id}','set')">✏️ Koreksi</button>
         <button class="btn btn-soft-amber btn-xs" onclick="openStockFolder('${s.id}')">📘 Catatan ${pinCount?`(${pinCount}!)`:''}</button>
+        <button class="btn btn-soft btn-xs" data-sname="${esc(s.name)}" onclick="UI.dapurSub='lot';UI.lotDate='';UI.lotFilter='ALL';UI.lotSearch=this.dataset.sname;render()">📋 Riwayat Lot</button>
       </div>
     </div>`;
   };
 
-  let html = `<div class="card">
+  let html = '';
+  if(activeLots.length){
+    const trLots = activeLots.filter(b=>!!b.trouble).length;
+    html += `<div class="alert ${trLots?'alert-danger':'alert-info'}" style="cursor:pointer;margin-top:0" onclick="UI.dapurSub='lot';render()">
+      <div class="flex-between">
+        <div><b>🏭 ${activeLots.length} Lot Uncolor/Lem Sedang Proses</b>${trLots?' ('+trLots+' ada kendala!)':''}<div class="small">Ketuk untuk kontrol jam cairan, serbuk, mixing & trouble</div></div>
+        <span class="bold">Buka →</span>
+      </div>
+    </div>`;
+  }
+
+  html += `<div class="card">
     <div class="card-title">
       <span>Stok Uncolor / Sol</span>
       <button class="btn btn-primary btn-xs" onclick="openNewStockModal('Uncolor')">+ Jenis Uncolor</button>
@@ -1641,16 +1936,154 @@ function renderDapurStok(){
 
   html += `<div class="card">
     <div class="card-title">
-      <span>Stok Lem & Pengiriman Coating</span>
+      <span>Stok Lem & Pengambilan ke Coating</span>
       <button class="btn btn-primary btn-xs" onclick="openNewStockModal('Lem')">+ Jenis Lem</button>
     </div>
     ${lems.map(renderCard).join('')}
     ${STATE.lemDispatches.length ? `<div style="margin-top:10px;border-top:1px solid var(--border);padding-top:9px">
-      <div class="section-label">Riwayat Kirim Tong Lem Terakhir</div>
-      ${STATE.lemDispatches.slice(0,5).map(d=>`<div class="small" style="padding:3px 0;border-bottom:1px dashed #e2e8f0"><b>${esc(d.stockName)}</b>: ${fmtNum(d.kg,0)} kg (${fmtShortDate(d.date)} ${esc(d.time)}) ${d.note?'— '+esc(d.note):''}</div>`).join('')}
+      <div class="section-label">Riwayat Pengambilan Lem & Sisa Stok Terakhir</div>
+      ${STATE.lemDispatches.slice(0,8).map(d=>`<div class="flex-between" style="padding:5px 0;border-bottom:1px dashed #e2e8f0">
+        <div class="small">
+          <b>${esc(d.stockName)}</b>: Diambil <b>${fmtNum(d.kg,0)} kg</b>
+          ${d.afterKg!==undefined ? ` • <span style="color:#059669;font-weight:700">Sisa: ${fmtNum(d.afterKg,0)} kg</span>` : ''}
+          <div class="muted" style="font-size:11px">${fmtShortDate(d.date)} ${esc(d.time)}${d.note?' — '+esc(d.note):''}</div>
+        </div>
+        <button class="btn btn-xs muted" title="Batalkan pengambilan & kembalikan stok" onclick="deleteLemDispatch('${d.id}')">✕</button>
+      </div>`).join('')}
     </div>` : ''}
   </div>`;
   return html;
+}
+
+function buildLotBodyHtml(){
+  const lq = (UI.lotSearch||'').trim().toLowerCase();
+  const listAll = STATE.lotBatches.filter(b => {
+    if(UI.lotDate && b.date !== UI.lotDate) return false;
+    if(lq){
+      const hay = ((b.lotNo||'')+' '+(b.stockName||'')+' '+(b.category||'')+' '+(b.trouble||'')+' '+(b.note||'')).toLowerCase();
+      if(!hay.includes(lq)) return false;
+    }
+    return true;
+  });
+  const counts = {
+    ALL: listAll.length,
+    'Instruksi': listAll.filter(b=>b.status==='Instruksi').length,
+    'Persiapan Cairan': listAll.filter(b=>b.status==='Persiapan Cairan').length,
+    'Persiapan Serbuk': listAll.filter(b=>b.status==='Persiapan Serbuk').length,
+    'Proses Mixing': listAll.filter(b=>b.status==='Proses Mixing').length,
+    'Kendala': listAll.filter(b=>!!b.trouble && b.status!=='Selesai').length,
+    'Selesai': listAll.filter(b=>b.status==='Selesai').length
+  };
+  const filtered = listAll.filter(b => {
+    if(UI.lotFilter === 'ALL') return true;
+    if(UI.lotFilter === 'Kendala') return !!b.trouble && b.status!=='Selesai';
+    return b.status === UI.lotFilter;
+  });
+  const nextLotLabel = {
+    'Instruksi': '▶ Mulai Persiapan Cairan',
+    'Persiapan Cairan': '▶ Mulai Persiapan Serbuk',
+    'Persiapan Serbuk': '▶ Mulai Mixing / Aduk',
+    'Proses Mixing': '✓ Selesai & Masuk Stok'
+  };
+  let statsHtml = `<div class="grid-3">
+      <div class="stat-box ${UI.lotFilter==='Instruksi'?'active':''}" onclick="setLotFilter('Instruksi')">
+        <div class="stat-num" style="color:#475569">${counts['Instruksi']}</div>
+        <div class="stat-lbl">Turun Instruksi</div>
+      </div>
+      <div class="stat-box ${UI.lotFilter==='Persiapan Cairan'?'active':''}" onclick="setLotFilter('Persiapan Cairan')">
+        <div class="stat-num" style="color:#0284c7">${counts['Persiapan Cairan']}</div>
+        <div class="stat-lbl">Siap Cairan</div>
+      </div>
+      <div class="stat-box ${UI.lotFilter==='Persiapan Serbuk'?'active':''}" onclick="setLotFilter('Persiapan Serbuk')">
+        <div class="stat-num" style="color:#7c3aed">${counts['Persiapan Serbuk']}</div>
+        <div class="stat-lbl">Siap Serbuk</div>
+      </div>
+      <div class="stat-box ${UI.lotFilter==='Proses Mixing'?'active':''}" onclick="setLotFilter('Proses Mixing')">
+        <div class="stat-num" style="color:#d97706">${counts['Proses Mixing']}</div>
+        <div class="stat-lbl">Proses Mixing</div>
+      </div>
+      <div class="stat-box ${UI.lotFilter==='Kendala'?'active':''}" onclick="setLotFilter('Kendala')">
+        <div class="stat-num" style="color:#dc2626">${counts['Kendala']}</div>
+        <div class="stat-lbl">Kendala / Pending</div>
+      </div>
+      <div class="stat-box ${UI.lotFilter==='Selesai'?'active':''}" onclick="setLotFilter('Selesai')">
+        <div class="stat-num" style="color:#059669">${counts['Selesai']}</div>
+        <div class="stat-lbl">Selesai (Stok)</div>
+      </div>
+    </div>
+    ${UI.lotFilter!=='ALL' ? `<div style="margin-top:8px"><button class="btn btn-soft btn-xs" onclick="setLotFilter('ALL')">Tampilkan Semua (${counts.ALL})</button></div>` : ''}`;
+
+  let cardsHtml = '';
+  if(!filtered.length){
+    cardsHtml = `<div class="empty-box">Belum ada Lot Produksi Uncolor / Lem untuk tanggal atau filter ini.<br><button class="btn btn-primary btn-sm" style="margin-top:10px" onclick="openLotModal()">+ Buat Lot Produksi Pertama</button></div>`;
+  } else {
+    filtered.forEach(b => {
+      const bCls = b.status==='Selesai'?'b-green':(b.status==='Proses Mixing'?'b-amber':(b.status==='Persiapan Serbuk'?'b-purple':(b.status==='Persiapan Cairan'?'b-blue':'b-gray')));
+      const t = b.times || {};
+      const stObj = STATE.stocks.find(x=>x.id===b.stockId);
+      cardsHtml += `<div class="card" style="border-left:4px solid ${b.trouble && b.status!=='Selesai' ? '#dc2626' : (b.status==='Selesai'?'#059669':'#0284c7')}">
+        <div class="flex-between">
+          <div>
+            <span class="bold" style="font-size:15px">${esc(b.stockName)}</span>
+            <span class="badge ${b.category==='Lem'?'b-green':'b-blue'}" style="margin-left:5px">${esc(b.category)}</span>
+            <div class="muted">${esc(b.lotNo)} • ${fmtDateID(b.date)} • Target <b>${fmtNum(b.targetKg,0)} kg</b>${b.status==='Selesai' ? ' → Jadi <b>'+fmtNum(b.actualKg||b.targetKg,0)+' kg</b>' : ''}</div>
+          </div>
+          <span class="badge ${bCls}">${esc(b.status)}</span>
+        </div>
+        <div class="flex-wrap" style="margin-top:6px">
+          ${stObj ? `<span class="badge b-gray">Stok Sekarang: ${fmtNum(stObj.kg,0)} kg</span>` : ''}
+          ${b.stockAdded ? `<span class="badge b-green">✓ Sudah Masuk Stok</span>` : ''}
+          ${b.trouble ? `<span class="badge b-red">⚠️ Aktif: ${esc(b.trouble)}</span>` : ''}
+        </div>
+        ${renderTroubleHistoryBox(b.troubleHistory, b.trouble)}
+        ${b.note ? `<div class="small" style="margin-top:6px;color:#334155">📝 ${esc(b.note)}</div>` : ''}
+        <div class="time-strip">
+          ${t.instruksi?`<span class="time-chip">Turun <b>${esc(t.instruksi)}</b></span>`:''}
+          ${t.cairan?`<span class="time-chip">Cairan <b>${esc(t.cairan)}</b></span>`:''}
+          ${t.serbuk?`<span class="time-chip">Serbuk <b>${esc(t.serbuk)}</b></span>`:''}
+          ${t.mixing?`<span class="time-chip">Mixing <b>${esc(t.mixing)}</b></span>`:''}
+          ${t.selesai?`<span class="time-chip">Selesai <b>${esc(t.selesai)}</b></span>`:''}
+          ${(t.instruksi && t.selesai) ? `<span class="time-chip" style="background:#ecfdf5;border-color:#a7f3d0;color:#065f46">Total <b>${fmtDuration(diffMinutes(t.instruksi, t.selesai))}</b></span>` : ((t.cairan && t.mixing) ? `<span class="time-chip" style="background:#eff6ff;border-color:#bfdbfe;color:#1e40af">Siap Bahan <b>${fmtDuration(diffMinutes(t.cairan, t.mixing))}</b></span>` : '')}
+        </div>
+        <div class="flex-wrap" style="margin-top:10px">
+          ${nextLotLabel[b.status] ? `<button class="btn btn-primary btn-xs" onclick="advanceLot('${b.id}')">${nextLotLabel[b.status]}</button>` : ''}
+          <button class="btn ${b.status==='Selesai'?'btn-soft-amber':'btn-soft-red'} btn-xs" onclick="openLotTroubleModal('${b.id}')">${b.status==='Selesai'?'📋 Histori Kendala':'⚠️ Kendala / Pending'}</button>
+          <button class="btn btn-soft btn-xs" onclick="openLotModal('${b.id}')">✏️ Edit</button>
+          <button class="btn btn-xs muted" onclick="deleteLot('${b.id}')">🗑️</button>
+        </div>
+      </div>`;
+    });
+  }
+  return {statsHtml, cardsHtml};
+}
+
+function renderDapurLot(){
+  const lb = buildLotBodyHtml();
+  return `<div class="card">
+    <div class="flex-between" style="margin-bottom:10px">
+      <div>
+        <div class="bold" style="font-size:15px">🏭 Kontrol Lot Produksi Uncolor & Lem</div>
+        <div class="muted">Pantau jam cairan, serbuk, mixing & histori trouble per lot</div>
+      </div>
+      <div class="flex-row" style="gap:5px">
+        <button class="btn btn-soft-green btn-xs" onclick="copyLotListWA()">📲 WA</button>
+        <button class="btn btn-soft btn-xs" onclick="exportLotsPDF()">📄 PDF</button>
+        <button class="btn btn-primary btn-sm" onclick="openLotModal()">+ Lot Baru</button>
+      </div>
+    </div>
+    <div class="flex-row" style="margin-bottom:8px">
+      <input type="date" value="${esc(UI.lotDate)}" onchange="UI.lotDate=this.value;render()" style="flex:1">
+      <button class="btn ${UI.lotDate===todayISO()?'btn-dark':'btn-soft'} btn-xs" onclick="UI.lotDate=todayISO();render()">Hari Ini</button>
+      <button class="btn ${UI.lotDate===offsetISO(1)?'btn-dark':'btn-soft'} btn-xs" onclick="UI.lotDate=offsetISO(1);render()">Besok</button>
+      <button class="btn ${UI.lotDate===''?'btn-dark':'btn-soft'} btn-xs" onclick="UI.lotDate='';render()">Semua</button>
+    </div>
+    <div class="flex-row" style="margin-bottom:10px">
+      <input id="lotSearchInput" type="text" placeholder="Cari No. Lot, Uncolor, atau Lem..." value="${esc(UI.lotSearch||'')}" oninput="updateLotSearch(this.value)" style="flex:1;padding:8px 11px;font-size:13px">
+      <button id="lotClearBtn" class="btn btn-soft btn-sm" style="display:${UI.lotSearch?'inline-flex':'none'}" onclick="UI.lotSearch='';render()" title="Bersihkan pencarian">✕</button>
+    </div>
+    <div id="lotStatsWrap">${lb.statsHtml}</div>
+  </div>
+  <div id="lotCardsWrap">${lb.cardsHtml}</div>`;
 }
 
 function renderDapurSisa(){
@@ -1854,13 +2287,7 @@ function renderFormulaTableHtml(calc){
 }
 
 // ----- TAB 4: BUKU WARNA & FOLDER CATATAN -----
-function renderWarna(){
-  if(UI.openFolderId){
-    const f = STATE.folders.find(x=>x.id === UI.openFolderId);
-    if(f) return renderFolderDetail(f);
-    UI.openFolderId = null;
-  }
-
+function buildWarnaCardsHtml(){
   const q = (UI.warnaSearch||'').trim().toLowerCase();
   const list = STATE.folders.filter(f => {
     if(UI.warnaCat !== 'ALL' && f.category !== UI.warnaCat) return false;
@@ -1870,33 +2297,14 @@ function renderWarna(){
     }
     return true;
   });
-
-  let html = `<div class="card">
-    <div class="flex-between" style="margin-bottom:10px">
-      <div>
-        <div class="bold" style="font-size:15px">📘 Buku Warna & Memori Batch</div>
-        <div class="muted">Rekam kendala, ACC, dan penambahan di Printing untuk next batch</div>
-      </div>
-      <button class="btn btn-primary btn-sm" onclick="openNewFolderModal()">+ Folder</button>
-    </div>
-    <div class="subtabs">
-      ${[['ALL','Semua'],['Warna','Warna & Desain'],['Uncolor','Uncolor / Sol'],['Lem','Lem']].map(([k,l])=>
-        `<button class="subtab ${UI.warnaCat===k?'active':''}" onclick="UI.warnaCat='${k}';render()">${l}</button>`
-      ).join('')}
-    </div>
-    <input id="warnaSearchInput" type="text" placeholder="Cari warna, desain, pigmen, atau catatan printing..." value="${esc(UI.warnaSearch)}" oninput="updateWarnaSearch(this.value)">
-  </div>`;
-
   if(!list.length){
-    html += `<div class="empty-box">Belum ada folder catatan.<br><button class="btn btn-primary btn-sm" style="margin-top:10px" onclick="openNewFolderModal()">+ Buat Folder Warna / Obat</button></div>`;
-    return html;
+    return `<div class="empty-box">Belum ada folder catatan.<br><button class="btn btn-primary btn-sm" style="margin-top:10px" onclick="openNewFolderModal()">+ Buat Folder Warna / Obat</button></div>`;
   }
-
-  list.forEach(f => {
+  return list.map(f => {
     const entries = (f.entries||[]).slice().sort((a,b)=>((b.date||'')+' '+(b.time||'')).localeCompare((a.date||'')+' '+(a.time||'')));
     const pinned = entries.filter(e=>e.pinned);
     const latest = entries[0];
-    html += `<div class="card" style="cursor:pointer" onclick="UI.openFolderId='${f.id}';render()">
+    return `<div class="card" style="cursor:pointer" onclick="UI.openFolderId='${f.id}';render()">
       <div class="flex-between">
         <div>
           <span class="badge ${f.category==='Warna'?'b-purple':(f.category==='Uncolor'?'b-blue':'b-green')}">${esc(f.category)}</span>
@@ -1910,9 +2318,34 @@ function renderWarna(){
         ${latest.printingAdjust ? `<div style="margin-top:4px;color:#b45309;font-weight:700">🖨️ Feedback Printing: ${esc(latest.printingAdjust)}</div>` : ''}
       </div>` : `<div class="muted" style="margin-top:6px">Belum ada catatan di folder ini.</div>`}
     </div>`;
-  });
+  }).join('');
+}
 
-  return html;
+function renderWarna(){
+  if(UI.openFolderId){
+    const f = STATE.folders.find(x=>x.id === UI.openFolderId);
+    if(f) return renderFolderDetail(f);
+    UI.openFolderId = null;
+  }
+  return `<div class="card">
+    <div class="flex-between" style="margin-bottom:10px">
+      <div>
+        <div class="bold" style="font-size:15px">📘 Buku Warna & Memori Batch</div>
+        <div class="muted">Rekam kendala, ACC, dan penambahan di Printing untuk next batch</div>
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="openNewFolderModal()">+ Folder</button>
+    </div>
+    <div class="subtabs">
+      ${[['ALL','Semua'],['Warna','Warna & Desain'],['Uncolor','Uncolor / Sol'],['Lem','Lem']].map(([k,l])=>
+        `<button class="subtab ${UI.warnaCat===k?'active':''}" onclick="UI.warnaCat='${k}';render()">${l}</button>`
+      ).join('')}
+    </div>
+    <div class="flex-row">
+      <input id="warnaSearchInput" type="text" placeholder="Cari warna, desain, pigmen, atau catatan printing..." value="${esc(UI.warnaSearch)}" oninput="updateWarnaSearch(this.value)" style="flex:1">
+      <button id="warnaClearBtn" class="btn btn-soft btn-sm" style="display:${UI.warnaSearch?'inline-flex':'none'}" onclick="UI.warnaSearch='';render()" title="Bersihkan pencarian">✕</button>
+    </div>
+  </div>
+  <div id="warnaCardsWrap">${buildWarnaCardsHtml()}</div>`;
 }
 
 function renderFolderDetail(f){
@@ -1995,7 +2428,9 @@ function renderIde(){
       <button class="btn btn-amber btn-sm" onclick="exportKipPDF()">🎨 PDF Rekap Order KIP</button>
       <button class="btn btn-green btn-sm" onclick="exportStokSisaPDF()">🛢️ PDF Stok & Obat Sisa</button>
       <button class="btn btn-soft btn-sm" onclick="exportDOPDF()">📦 PDF Ceklist DO Pagi</button>
-      <button class="btn btn-soft btn-sm" onclick="exportIdeasPDF()" style="grid-column:span 2">💡 PDF Pengajuan Alat, Masukan & Terobosan</button>
+      <button class="btn btn-soft btn-sm" onclick="exportLotsPDF()">🏭 PDF Produksi Lot Uncolor/Lem</button>
+      <button class="btn btn-soft btn-sm" onclick="exportIdeasPDF()">💡 PDF Ide & Pengajuan</button>
+      <button class="btn btn-dark btn-sm" style="grid-column:span 2;border:1px solid rgba(255,255,255,.25)" onclick="UI.archiveTab='date';openDailyArchiveModal()">📅 Buka Arsip & Cetak PDF Rekap Harian Lengkap (Pilih Tanggal)</button>
     </div>
   </div>`;
 
@@ -2035,7 +2470,9 @@ function renderIde(){
 // ===== MODAL SYSTEM =====
 function showModal(title, bodyHtml, footerHtml){
   document.getElementById('modalTitle').textContent = title;
-  document.getElementById('modalBody').innerHTML = bodyHtml;
+  const mb = document.getElementById('modalBody');
+  mb.innerHTML = bodyHtml;
+  mb.scrollTop = 0;
   document.getElementById('modalFooter').innerHTML = footerHtml || '<button class="btn btn-soft" onclick="closeModal()">Tutup</button>';
   document.getElementById('modalBackdrop').classList.add('open');
   document.body.style.overflow = 'hidden';
@@ -2114,34 +2551,96 @@ window.saveRecap = function(){
   closeModal(); render(); toast('Rekap harian tersimpan!');
 };
 
-// 2. Briefing Notes
-window.openBriefingNoteModal = function(){
-  showModal('Tambah Poin Briefing Pagi (08.00)', `
-    <div class="field"><label>Kategori</label>
-      <select id="bnCat">
-        <option>Evaluasi Kemarin</option>
-        <option>Arahan Atasan</option>
-        <option>Masukan Operator</option>
-        <option>Info Lapangan</option>
-      </select>
+// 2. Briefing Notes & Arsip Bukti Penyampaian
+window.openBriefingNoteModal = function(editId){
+  const n = editId ? STATE.briefingNotes.find(x=>x.id===editId) : null;
+  const cats = ['Aturan / Info Baru','Evaluasi Kemarin','Arahan Atasan','Masukan Operator','Info Lapangan'];
+  const auds = ['Semua Operator','Shift 1','Shift 2','Atasan / Admin'];
+  showModal(n ? 'Edit Poin Briefing' : 'Tambah Poin Briefing Pagi (08.00)', `
+    <input type="hidden" id="bnEditId" value="${n?n.id:''}">
+    <div class="grid-2">
+      <div class="field"><label>Kategori</label>
+        <select id="bnCat">${cats.map(c=>`<option ${n&&n.cat===c?'selected':''}>${c}</option>`).join('')}</select>
+      </div>
+      <div class="field"><label>Sasaran / Disampaikan Ke</label>
+        <select id="bnAud">${auds.map(a=>`<option ${n&&n.audience===a?'selected':''}>${a}</option>`).join('')}</select>
+      </div>
     </div>
-    <div class="field"><label>Isi Poin Briefing</label><textarea id="bnText" placeholder="Tulis hal yang tidak boleh lupa disampaikan saat briefing..."></textarea></div>
+    <div class="field"><label>Tanggal Briefing</label><input type="date" id="bnDate" value="${esc(n?n.date:todayISO())}"></div>
+    <div class="field"><label>Isi Poin Briefing / Aturan Baru</label><textarea id="bnText" placeholder="Tulis hal yang akan/sudah disampaikan ke operator saat briefing (tersimpan permanen sebagai bukti)...">${esc(n?n.text:'')}</textarea></div>
   `, `<button class="btn btn-soft" onclick="closeModal()">Batal</button><button class="btn btn-primary" onclick="saveBriefingNote()">Simpan</button>`);
 };
 window.saveBriefingNote = function(){
+  const id = document.getElementById('bnEditId').value;
   const text = document.getElementById('bnText').value.trim();
   if(!text){ toast('Isi poin briefing dulu'); return; }
-  STATE.briefingNotes.unshift({id:uid('bn'), date:todayISO(), cat:document.getElementById('bnCat').value, text, done:false});
-  saveState('Poin Briefing', text.slice(0,50));
-  closeModal(); render();
+  const cat = document.getElementById('bnCat').value;
+  const audience = document.getElementById('bnAud').value;
+  const date = document.getElementById('bnDate').value || todayISO();
+  if(id){
+    const ex = STATE.briefingNotes.find(x=>x.id===id);
+    if(ex) Object.assign(ex, {cat, audience, date, text});
+    saveState('Edit Briefing', text.slice(0,50));
+  } else {
+    STATE.briefingNotes.unshift({id:uid('bn'), date, cat, audience, text, done:false, doneDate:'', doneTime:''});
+    saveState('Poin Briefing', '[' + cat + '] ' + text.slice(0,45));
+  }
+  closeModal(); render(); toast('Poin briefing tersimpan!');
 };
 window.toggleBriefingNote = function(id){
   const n = STATE.briefingNotes.find(x=>x.id===id);
-  if(n){ n.done = !n.done; saveState(); render(); }
+  if(n){
+    n.done = !n.done;
+    if(n.done){
+      n.doneDate = todayISO();
+      n.doneTime = nowTime();
+      saveState('Briefing Disampaikan', '[' + (n.audience||'Semua') + '] ' + n.text.slice(0,45));
+      toast('Tercatat sudah disampaikan (' + fmtShortDate(n.doneDate) + ' ' + n.doneTime + ')');
+    } else {
+      n.doneDate = '';
+      n.doneTime = '';
+      saveState();
+    }
+    render();
+  }
 };
 window.deleteBriefingNote = function(id){
+  if(!confirm('Hapus poin briefing ini dari arsip?')) return;
   STATE.briefingNotes = STATE.briefingNotes.filter(x=>x.id!==id);
-  saveState(); render();
+  saveState('Hapus Briefing', id); render();
+};
+window.openBriefingArchiveModal = function(queryStr){
+  const q = (queryStr || '').trim().toLowerCase();
+  const list = STATE.briefingNotes.slice().sort((a,b)=>((b.doneDate||b.date||'')+' '+(b.doneTime||'')).localeCompare((a.doneDate||a.date||'')+' '+(a.doneTime||'')))
+    .filter(n => !q || ((n.text||'')+' '+(n.cat||'')+' '+(n.audience||'')+' '+fmtDateID(n.doneDate||n.date)).toLowerCase().includes(q));
+  showModal('📚 Arsip & Bukti Materi Briefing (' + list.length + ')', `
+    <div class="muted" style="margin-bottom:8px">Cari materi aturan baru atau arahan yang pernah dibriefingkan—lengkap dengan tanggal & jam penyampaian.</div>
+    <div class="field"><input id="bnArchSearch" type="text" placeholder="Cari kata kunci (mis: cuci tong, monyl, aturan baru)..." value="${esc(queryStr||'')}" oninput="filterBriefingArchive(this.value)"></div>
+    <div id="bnArchList">${renderBriefingArchiveListHtml(list)}</div>
+  `, `<button class="btn btn-primary btn-sm" onclick="exportBriefingArchivePDF()">📄 PDF Arsip Briefing</button><button class="btn btn-soft" onclick="closeModal()">Tutup</button>`);
+};
+function renderBriefingArchiveListHtml(list){
+  if(!list.length) return '<div class="empty-box">Tidak ada materi briefing yang cocok.</div>';
+  return list.map(n=>`<div class="item-row" style="padding:9px 11px">
+    <div class="flex-between">
+      <div class="flex-wrap" style="gap:4px">
+        <span class="badge ${n.cat==='Arahan Atasan'?'b-red':(n.cat==='Aturan / Info Baru'?'b-purple':'b-blue')}" style="font-size:10px">${esc(n.cat)}</span>
+        ${n.audience ? `<span class="badge b-gray" style="font-size:10px">${esc(n.audience)}</span>` : ''}
+      </div>
+      <span class="badge ${n.done?'b-green':'b-amber'}" style="font-size:10px">${n.done?'✓ Sudah Disampaikan':'Belum'}</span>
+    </div>
+    <div class="small bold" style="margin-top:5px;color:#0f172a">${esc(n.text)}</div>
+    <div class="muted" style="font-size:11px;margin-top:3px">
+      Dicatat: ${fmtDateID(n.date)}${n.done ? ' • <b>Disampaikan: ' + fmtDateID(n.doneDate||n.date) + (n.doneTime?' jam '+esc(n.doneTime):'') + '</b>' : ''}
+    </div>
+  </div>`).join('');
+}
+window.filterBriefingArchive = function(val){
+  const q = (val||'').trim().toLowerCase();
+  const list = STATE.briefingNotes.slice().sort((a,b)=>((b.doneDate||b.date||'')+' '+(b.doneTime||'')).localeCompare((a.doneDate||a.date||'')+' '+(a.doneTime||'')))
+    .filter(n => !q || ((n.text||'')+' '+(n.cat||'')+' '+(n.audience||'')+' '+fmtDateID(n.doneDate||n.date)).toLowerCase().includes(q));
+  const el = document.getElementById('bnArchList');
+  if(el) el.innerHTML = renderBriefingArchiveListHtml(list);
 };
 
 // 3. Shift 2 Jobs
@@ -2199,28 +2698,66 @@ function buildSourceOptions(layer, selectedVal){
   return opts;
 }
 
-window.openKipModal = function(editId, prefillDate){
+function buildKipDatalists(){
+  const dSet = {}, wSet = {}, aSet = {'Pak Edi':true,'Pak Abdul':true,'Pak Rasyid':true};
+  if(STATE.settings.leader) aSet[STATE.settings.leader] = true;
+  STATE.kips.forEach(x=>{
+    if(x.desain) dSet[x.desain.trim()] = true;
+    if(x.warna) wSet[x.warna.trim()] = true;
+    if(x.accBy) aSet[x.accBy.trim()] = true;
+  });
+  STATE.folders.filter(f=>f.category==='Warna').forEach(f=>{
+    const parts = String(f.title||'').split(/—|-/).map(p=>p.trim()).filter(Boolean);
+    if(parts[0]) dSet[parts[0]] = true;
+    if(parts[1]) wSet[parts[1]] = true;
+  });
+  return `<datalist id="dlDesain">${Object.keys(dSet).sort().map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`
+    + `<datalist id="dlWarna">${Object.keys(wSet).sort().map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`
+    + `<datalist id="dlAcc">${Object.keys(aSet).sort().map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`;
+}
+
+window.repeatKipModal = function(sourceId){
+  const src = STATE.kips.find(x=>x.id===sourceId);
+  if(!src) return;
+  openKipModal(null, todayISO(), src);
+};
+
+window.openKipModal = function(editId, prefillDate, templateKip){
   const k = editId ? STATE.kips.find(x=>x.id===editId) : null;
+  const ref = k || templateKip || null;
   const initDate = k ? k.date : (prefillDate || UI.kipDate || todayISO());
   const isFuturePlan = !k && initDate > todayISO();
   const defSkin = STATE.stocks.find(x=>x.id==='stk_cor_skin') ? 'Uncolor|stk_cor_skin' : '';
   const defBase = STATE.stocks.find(x=>x.id==='stk_cor_base') ? 'Uncolor|stk_cor_base' : '';
-  const skinSel = k ? (k.skinSourceId ? (k.skinSourceType+'|'+k.skinSourceId) : '') : defSkin;
-  const baseSel = k ? (k.baseSourceId ? (k.baseSourceType+'|'+k.baseSourceId) : '') : defBase;
+  const validRepeatSrc = (srcType, srcId, fallback) => {
+    if(!srcId) return '';
+    if(!k && srcType === 'Sisa'){
+      const ss = STATE.sisaStocks.find(x=>x.id===srcId && (Number(x.kg)||0) > 0);
+      return ss ? ('Sisa|' + ss.id) : fallback;
+    }
+    if(!k && srcType === 'Uncolor'){
+      const us = STATE.stocks.find(x=>x.id===srcId);
+      return us ? ('Uncolor|' + us.id) : fallback;
+    }
+    return srcType + '|' + srcId;
+  };
+  const skinSel = ref ? validRepeatSrc(ref.skinSourceType, ref.skinSourceId, defSkin) : defSkin;
+  const baseSel = ref ? validRepeatSrc(ref.baseSourceType, ref.baseSourceId, defBase) : defBase;
   const kt = (k && k.times) ? k.times : {};
-  showModal(k ? 'Edit Order KIP' : (isFuturePlan ? 'Input Planning KIP Besok' : 'Input Order KIP Baru'), `
+  showModal(k ? 'Edit Order KIP' : (templateKip ? 'Repeat Order KIP (' + templateKip.desain + ' ' + templateKip.warna + ')' : (isFuturePlan ? 'Input Planning KIP Besok' : 'Input Order KIP Baru')), `
     <input type="hidden" id="kipEditId" value="${k?k.id:''}">
+    ${buildKipDatalists()}
     <div id="kipLiveAlerts"></div>
     <div class="grid-2">
-      <div class="field"><label>No. KIP</label><input id="kipNo" value="${esc(k?k.noKip:'KIP-'+(STATE.kips.length+1))}"></div>
+      <div class="field"><label>No. KIP</label><input id="kipNo" value="${esc(k?k.noKip:nextSeqCode(STATE.kips,'noKip','KIP-'))}"></div>
       <div class="field"><label>Tanggal</label><input type="date" id="kipDate" value="${esc(initDate)}" onchange="syncKipDeductHint()"></div>
     </div>
     <div class="grid-2">
-      <div class="field"><label>Desain</label><input id="kipDesain" placeholder="Mis: Hammer / Pegasus" value="${esc(k?k.desain:'')}" oninput="updateKipLiveAlerts()"></div>
-      <div class="field"><label>Warna</label><input id="kipWarna" placeholder="Mis: Green / Maroon / Hitam" value="${esc(k?k.warna:'')}" oninput="updateKipLiveAlerts()"></div>
+      <div class="field"><label>Desain</label><input id="kipDesain" list="dlDesain" placeholder="Mis: Hammer / Pegasus" value="${esc(ref?ref.desain:'')}" oninput="updateKipLiveAlerts()"></div>
+      <div class="field"><label>Warna</label><input id="kipWarna" list="dlWarna" placeholder="Mis: Green / Maroon / Hitam" value="${esc(ref?ref.warna:'')}" oninput="updateKipLiveAlerts()"></div>
     </div>
     <div class="grid-2">
-      <div class="field"><label>Kebutuhan Meter Coating (m)</label><input type="number" id="kipMeter" value="${k?k.meter:1000}"></div>
+      <div class="field"><label>Kebutuhan Meter Coating (m)</label><input type="number" id="kipMeter" value="${ref?ref.meter:1000}"></div>
       <div class="field"><label>Status</label>
         <select id="kipStatus">
           ${['Antri/Turun','Coloring','Tunggu ACC','Filtering','Kirim Coating'].map(st=>`<option ${k&&k.status===st?'selected':''}>${st}</option>`).join('')}
@@ -2228,11 +2765,11 @@ window.openKipModal = function(editId, prefillDate){
       </div>
     </div>
     <div class="grid-2">
-      <div class="field"><label>Skin (kg)</label><input type="number" id="kipSkinKg" value="${k?k.skinKg:0}"></div>
+      <div class="field"><label>Skin (kg)</label><input type="number" id="kipSkinKg" value="${ref?ref.skinKg:0}"></div>
       <div class="field"><label>Ambil Skin Dari</label><select id="kipSkinSrc" onchange="updateKipLiveAlerts()">${buildSourceOptions('Skin', skinSel)}</select></div>
     </div>
     <div class="grid-2">
-      <div class="field"><label>Base (kg)</label><input type="number" id="kipBaseKg" value="${k?k.baseKg:0}"></div>
+      <div class="field"><label>Base (kg)</label><input type="number" id="kipBaseKg" value="${ref?ref.baseKg:0}"></div>
       <div class="field"><label>Ambil Base Dari</label><select id="kipBaseSrc" onchange="updateKipLiveAlerts()">${buildSourceOptions('Base', baseSel)}</select></div>
     </div>
     ${!k ? `<div class="field"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="kipAutoDeduct" ${isFuturePlan?'':'checked'} style="width:18px;height:18px"> <span id="kipDeductLbl">${isFuturePlan?'Planning besok: stok belum dipotong (centang jika sudah diambil sekarang)':'Otomatis potong saldo Uncolor / Obat Sisa yang dipilih'}</span></label></div>` : `
@@ -2244,7 +2781,7 @@ window.openKipModal = function(editId, prefillDate){
       <div class="field" style="margin-bottom:4px"><label>Filtering</label><input type="time" id="ktFilter" value="${esc(kt.filtering||'')}" style="padding:6px"></div>
       <div class="field" style="margin-bottom:4px"><label>Kirim</label><input type="time" id="ktKirim" value="${esc(kt.kirim||'')}" style="padding:6px"></div>
     </div>`}
-    <div class="field"><label>ACC Oleh (Opsional)</label><input id="kipAccBy" value="${esc(k?k.accBy:'')}" placeholder="Mis: Pak Edi / Pak Abdul"></div>
+    <div class="field"><label>ACC Oleh (Opsional)</label><input id="kipAccBy" list="dlAcc" value="${esc(k?k.accBy:'')}" placeholder="Mis: Pak Edi / Pak Abdul"></div>
     <div class="field"><label>Catatan</label><textarea id="kipNote" placeholder="Catatan lapangan...">${esc(k?k.note:'')}</textarea></div>
   `, `<button class="btn btn-soft" onclick="closeModal()">Batal</button><button class="btn btn-primary" onclick="saveKip()">Simpan Order KIP</button>`);
   updateKipLiveAlerts();
@@ -2335,6 +2872,17 @@ window.saveKip = function(){
     const k = STATE.kips.find(x=>x.id===editId);
     if(k){
       const t = nowTime();
+      // Rekonsiliasi stok otomatis (dan potong otomatis jika KIP planning mulai diproses lewat Edit)
+      if(k.stockDeducted){
+        if(k.skinSourceId && Number(k.skinKg)>0) restoreSource({type:k.skinSourceType, id:k.skinSourceId}, Number(k.skinKg)||0);
+        if(k.baseSourceId && Number(k.baseKg)>0) restoreSource({type:k.baseSourceType, id:k.baseSourceId}, Number(k.baseKg)||0);
+        deductSource(skinSrc, skinKg);
+        deductSource(baseSrc, baseKg);
+      } else if(status !== 'Antri/Turun' && ((skinSrc.id && skinKg>0) || (baseSrc.id && baseKg>0))){
+        deductSource(skinSrc, skinKg);
+        deductSource(baseSrc, baseKg);
+        k.stockDeducted = true;
+      }
       k.times = {
         turun: (document.getElementById('ktTurun') ? document.getElementById('ktTurun').value : '') || (k.times && k.times.turun) || '',
         coloring: (document.getElementById('ktColor') ? document.getElementById('ktColor').value : '') || '',
@@ -2345,7 +2893,10 @@ window.saveKip = function(){
       if(status==='Coloring' && !k.times.coloring) k.times.coloring = t;
       if(status==='Tunggu ACC' && !k.times.coloring) k.times.coloring = t;
       if(status==='Filtering'){ if(!k.times.acc) k.times.acc = t; if(!k.times.filtering) k.times.filtering = t; }
-      if(status==='Kirim Coating' && !k.times.kirim) k.times.kirim = t;
+      if(status==='Kirim Coating'){
+        if(!k.times.kirim) k.times.kirim = t;
+        resolveOpenTroubles(k, t);
+      }
       Object.assign(k, {
         noKip, date, desain, warna, meter, status,
         skinKg, skinSourceType:skinSrc.type, skinSourceId:skinSrc.id, skinSourceName:skinSrc.name,
@@ -2375,6 +2926,7 @@ window.saveKip = function(){
       deductSource(baseSrc, baseKg);
     }
     if(UI.tab === 'kip' && UI.kipDate && UI.kipDate !== date) UI.kipDate = date;
+    if(UI.kipFilter !== 'ALL' && UI.kipFilter !== status) UI.kipFilter = 'ALL';
     saveState('Order KIP Baru', noKip + ' - ' + desain + ' ' + warna + ' (' + meter + ' m)');
   }
   closeModal(); render(); toast('Order KIP tersimpan (' + fmtShortDate(date) + ')!');
@@ -2382,9 +2934,13 @@ window.saveKip = function(){
 
 window.updateKipSearch = function(val){
   UI.kipSearch = val;
-  render();
-  const inp = document.getElementById('kipSearchInput');
-  if(inp){ inp.focus(); inp.setSelectionRange(val.length, val.length); }
+  const kb = buildKipBodyHtml();
+  const sw = document.getElementById('kipStatsWrap');
+  const cw = document.getElementById('kipCardsWrap');
+  const x = document.getElementById('kipClearBtn');
+  if(sw) sw.innerHTML = kb.statsHtml;
+  if(cw) cw.innerHTML = kb.cardsHtml;
+  if(x) x.style.display = val ? 'inline-flex' : 'none';
 };
 window.deductKipStockNow = function(id){
   const k = STATE.kips.find(x=>x.id===id);
@@ -2416,6 +2972,12 @@ window.copyBriefingWA = function(){
     const tmM = tmrKips.reduce((a,k)=>a+(Number(k.meter)||0),0);
     txt += '- Planning Besok: ' + tmrKips.length + ' KIP (' + fmtNum(tmM,0) + ' m)\n';
   }
+  const actLots = STATE.lotBatches.filter(b=>b.date===t0 && b.status!=='Selesai');
+  const trLots = actLots.filter(b=>!!b.trouble);
+  if(actLots.length){
+    txt += '- Produksi Lot Uncolor/Lem aktif: ' + actLots.length + ' lot' + (trLots.length ? ' (' + trLots.length + ' terkendala)' : ' (Lancar)') + '\n';
+    trLots.forEach(b=>{ txt += '  • ' + b.lotNo + ' ' + b.stockName + ' [' + b.status + ']: ' + b.trouble + '\n'; });
+  }
   txt += '\n*3. Stok Menipis / Kosong & DO*\n';
   txt += '- Stok Tipis/Habis: ' + (lowSt.length ? lowSt.map(s=>s.name+' ('+fmtNum(s.kg,0)+' kg)').join(', ') : 'Aman semua') + '\n';
   txt += '- Wajib DO Pagi: ' + (doWajib.length ? doWajib.map(i=>i.name+(i.qtyNote?' ('+i.qtyNote+')':'')).join(', ') : 'Tidak ada') + '\n';
@@ -2428,6 +2990,32 @@ window.copyShift2WA = function(){
   if(!s2.length) txt += 'Belum ada tugas khusus Shift 2.';
   else s2.forEach((j,i)=>{ txt += (i+1) + '. [' + j.type + '] ' + j.text + ' — Status: ' + j.status + (j.note ? ' (' + j.note + ')' : '') + '\n'; });
   copyText(txt, 'Job List Shift 2 disalin untuk WA!');
+};
+window.copyKipListWA = function(){
+  const list = STATE.kips.filter(k => !UI.kipDate || k.date === UI.kipDate);
+  let txt = '*PROGRES ORDER KIP MIXING*\n' + (UI.kipDate ? fmtDateID(UI.kipDate) : 'Semua Tanggal') + ' (' + nowTime() + ' WIB)\n\n';
+  if(!list.length) txt += 'Belum ada Order KIP.';
+  else list.forEach((k,i)=>{
+    const t = k.times||{};
+    const trs = (k.troubleHistory||[]).map(h=>'['+h.stage+(h.time?' '+fmtTroubleTimeSpan(h):'')+'] '+h.text).join('; ');
+    txt += (i+1) + '. *' + k.noKip + ' — ' + k.desain + ' ' + k.warna + '* (' + fmtNum(k.meter,0) + ' m) [' + k.status + ']\n';
+    txt += '   Jam: Trn '+(t.turun||'-')+' | Clr '+(t.coloring||'-')+' | ACC '+(t.acc||'-')+' | Flt '+(t.filtering||'-')+' | Krm '+(t.kirim||'-')+'\n';
+    if(trs) txt += '   Kendala: ' + trs + '\n';
+  });
+  copyText(txt, 'Daftar progres Order KIP disalin untuk WA!');
+};
+window.copyLotListWA = function(){
+  const list = STATE.lotBatches.filter(b => !UI.lotDate || b.date === UI.lotDate);
+  let txt = '*PROGRES LOT PRODUKSI UNCOLOR & LEM*\n' + (UI.lotDate ? fmtDateID(UI.lotDate) : 'Semua Tanggal') + ' (' + nowTime() + ' WIB)\n\n';
+  if(!list.length) txt += 'Belum ada Lot Produksi.';
+  else list.forEach((b,i)=>{
+    const t = b.times||{};
+    const trs = (b.troubleHistory||[]).map(h=>'['+h.stage+(h.time?' '+fmtTroubleTimeSpan(h):'')+'] '+h.text).join('; ');
+    txt += (i+1) + '. *' + b.lotNo + ' — ' + b.stockName + '* (' + fmtNum(b.actualKg||b.targetKg,0) + ' kg) [' + b.status + ']\n';
+    txt += '   Jam: Trn '+(t.instruksi||'-')+' | Crn '+(t.cairan||'-')+' | Srb '+(t.serbuk||'-')+' | Mix '+(t.mixing||'-')+' | Sls '+(t.selesai||'-')+'\n';
+    if(trs) txt += '   Kendala: ' + trs + '\n';
+  });
+  copyText(txt, 'Daftar progres Lot Produksi disalin untuk WA!');
 };
 function restoreSource(src, kg){
   if(!src || !src.id || !kg || kg<=0) return;
@@ -2471,12 +3059,33 @@ window.pushShortagesToShift2 = function(){
   }
 };
 
+function resolveOpenTroubles(item, t){
+  if(!item) return;
+  item.trouble = '';
+  (item.troubleHistory || []).forEach(h => { if(!h.resolvedTime) h.resolvedTime = t || nowTime(); });
+}
+
+window.updateTroubleSearch = function(val){
+  UI.troubleSearch = val;
+  const tHar = Math.max(100, Number(STATE.settings.targetHarian)||9000);
+  const trData = buildTroubleListHtml(getPeriodDates(), tHar);
+  const w = document.getElementById('troubleListWrap');
+  const b = document.getElementById('troubleTotBanner');
+  const c = document.getElementById('troubleCountNum');
+  const x = document.getElementById('troubleClearBtn');
+  if(w) w.innerHTML = trData.listHtml;
+  if(b) b.innerHTML = trData.bannerHtml;
+  if(c) c.textContent = trData.count;
+  if(x) x.style.display = val ? 'inline-flex' : 'none';
+};
+
 window.advanceKip = function(id){
   const k = STATE.kips.find(x=>x.id===id);
   if(!k) return;
   const t = nowTime();
   k.times = k.times || {};
   if(k.status==='Antri/Turun'){
+    resolveOpenTroubles(k, t); // histori tahap Turun Order tetap tersimpan permanen!
     k.status='Coloring';
     k.times.coloring=t;
     // Jika ini KIP planning yang belum potong stok, potong otomatis saat mulai Coloring
@@ -2485,16 +3094,17 @@ window.advanceKip = function(id){
       if(k.baseSourceId && k.baseKg>0) deductSource({type:k.baseSourceType, id:k.baseSourceId}, k.baseKg);
       k.stockDeducted = true;
       saveState('Mulai Coloring & Potong Stok', k.noKip + ' (' + t + ')');
-      render(); toast(k.noKip + ' → Coloring (stok otomatis terpotong)');
+      render(); toast(k.noKip + ' → Coloring (stok terpotong, histori aman)');
       return;
     }
   } else if(k.status==='Coloring'){
+    resolveOpenTroubles(k, t);
     k.status='Tunggu ACC';
   } else if(k.status==='Tunggu ACC'){
     // Buka pilihan cepat 1 ketuk siapa yang ACC warna
     const accPresets = ['Pak Edi','Pak Abdul','Pak Rasyid', STATE.settings.leader || 'Rizal'];
     showModal('ACC Warna & Masuk Filtering (' + k.noKip + ')', `
-      <div class="muted" style="margin-bottom:10px">Ketuk 1 kali nama pemberi ACC untuk langsung lanjut ke <b>Filtering</b> (jam ${t}).</div>
+      <div class="muted" style="margin-bottom:10px">Ketuk 1 kali nama pemberi ACC untuk langsung lanjut ke <b>Filtering</b> (jam ${t}). Seluruh histori kendala sebelumnya tetap tersimpan.</div>
       <div class="flex-wrap" style="margin-bottom:12px">
         ${accPresets.map(nm=>`<button class="btn btn-soft-green btn-sm" data-acc="${esc(nm)}" onclick="confirmKipAcc('${k.id}',this.dataset.acc)">✓ ACC ${esc(nm)}</button>`).join('')}
       </div>
@@ -2502,9 +3112,9 @@ window.advanceKip = function(id){
     `, `<button class="btn btn-soft" onclick="closeModal()">Batal</button><button class="btn btn-primary" onclick="confirmKipAcc('${k.id}', document.getElementById('accCustomName').value.trim())">Lanjut Filtering</button>`);
     return;
   } else if(k.status==='Filtering'){
+    resolveOpenTroubles(k, t);
     k.status='Kirim Coating';
     k.times.kirim=t;
-    k.trouble=''; // bersihkan status aktif, riwayat tetap aman di troubleHistory!
   }
   saveState('Update Progres KIP', k.noKip + ' -> ' + k.status + ' (' + t + ')');
   render(); toast(k.noKip + ' → ' + k.status);
@@ -2515,11 +3125,11 @@ window.confirmKipAcc = function(id, accName){
   if(!k) return;
   const t = nowTime();
   k.times = k.times || {};
+  resolveOpenTroubles(k, t);
   k.status = 'Filtering';
   k.times.acc = t;
   k.times.filtering = t;
   if(accName) k.accBy = accName;
-  k.trouble = ''; // riwayat tetap terjaga di k.troubleHistory
   saveState('ACC & Filtering', k.noKip + (accName ? ' (ACC ' + accName + ')' : '') + ' ' + t);
   closeModal(); render(); toast(k.noKip + ' → Filtering' + (accName ? ' (ACC ' + accName + ')' : ''));
 };
@@ -2527,29 +3137,64 @@ window.confirmKipAcc = function(id, accName){
 window.openKipTroubleModal = function(id){
   const k = STATE.kips.find(x=>x.id===id);
   if(!k) return;
-  const presets = ['Tunggu Tong','Tong Belum Bersih','Monyl Sobek','Pigmen Baru / Adjust','Bahan Belum DO','Pending'];
-  showModal('Catat Kendala / Lost Time (' + k.noKip + ')', `
-    <div class="section-label">Pilih Cepat (1 Ketuk)</div>
-    <div class="flex-wrap" style="margin-bottom:12px">
-      ${presets.map(p=>`<button class="btn btn-soft-red btn-xs" onclick="setKipTrouble('${k.id}','${p}')">${p}</button>`).join('')}
-      <button class="btn btn-soft-green btn-xs" onclick="setKipTrouble('${k.id}','')">✓ Kendala Teratasi (Lancar)</button>
+  const stagePresets = {
+    'Antri/Turun': ['Tong Belum Ada / Penuh','Uncolor/Sol Belum Dibikin','Pigmen Habis / Belum DO','Tong Belum Bersih','Operator Diperbantukan'],
+    'Coloring': ['Pigmen Habis / Belum DO','Pigmen Susah Larut','Adjust Warna Lama','Tong Belum Ada / Penuh','Operator Diperbantukan'],
+    'Tunggu ACC': ['Atasan Belum Cek / Rapat','Adjust Warna / Revisi','Sampel QC Belum Jelas','Tunggu Sample Printing'],
+    'Filtering': ['Tunggu Tong Kosong','Monyl Sobek','Orang Tidak Ada / Diperbantukan','Tong Belum Bersih','Saringan Mampet / Kotor'],
+    'Kirim Coating': ['Tunggu Tong Kosong','Monyl Sobek','Operator Diperbantukan','Adjust Warna Lama']
+  };
+  const presets = stagePresets[k.status] || ['Tunggu Tong Kosong','Uncolor/Sol Belum Dibikin','Pigmen Habis / Belum DO','Monyl Sobek','Operator Diperbantukan','Pending'];
+  const hist = k.troubleHistory || [];
+  showModal('Kendala & Histori — ' + k.noKip + ' (' + k.status + ')', `
+    <div class="muted" style="margin-bottom:8px">Setiap kendala otomatis tercatat per tahap dan <b>tidak akan hilang</b> saat pindah ke tahap selanjutnya.</div>
+    <div class="section-label">Tambah Cepat untuk Tahap "${esc(k.status)}"</div>
+    <div class="flex-wrap" style="margin-bottom:10px">
+      ${presets.map(p=>`<button class="btn btn-soft-red btn-xs" data-tr="${esc(p)}" onclick="addKipTrouble('${k.id}',this.dataset.tr)">+ ${esc(p)}</button>`).join('')}
     </div>
-    <div class="field"><label>Atau Ketik Kendala Lain</label><input id="ktCustom" value="${esc(k.trouble||'')}" placeholder="Mis: Tunggu tangki #3 kosong"></div>
-    ${(k.troubleHistory && k.troubleHistory.length) ? `<div class="muted" style="margin-top:6px">Riwayat kendala KIP ini: ${esc(k.troubleHistory.map(h=>h.text+' ('+h.stage+')').join(', '))}</div>` : ''}
-  `, `<button class="btn btn-soft" onclick="closeModal()">Batal</button><button class="btn btn-red" onclick="setKipTrouble('${k.id}', document.getElementById('ktCustom').value.trim())">Simpan Kendala</button>`);
+    ${k.trouble ? `<div style="margin-bottom:10px"><button class="btn btn-soft-green btn-sm btn-block" onclick="resolveKipTroubleNow('${k.id}')">✓ Tandai Kendala Aktif Teratasi (Histori Tetap Tersimpan)</button></div>` : ''}
+    <div class="field">
+      <label>Atau Tulis Detail Kendala Lain (Tahap: ${esc(k.status)})</label>
+      <input id="ktCustom" placeholder="Mis: Tong penuh semua, operator bantu coating 30 mnt...">
+    </div>
+    ${hist.length ? `<div class="section-label" style="margin-top:10px">Daftar Histori Kendala KIP Ini (${hist.length})</div>
+      ${hist.map(h=>`<div class="item-row" style="padding:7px 9px;margin-bottom:6px">
+        <div class="flex-between">
+          <div>
+            <span class="badge ${!h.resolvedTime&&k.trouble?'b-red':'b-amber'}" style="font-size:10px">${esc(h.stage)}</span>
+            <span class="muted" style="margin-left:5px;font-size:11px">${esc(fmtTroubleTimeSpan(h))}</span>
+          </div>
+          <button class="btn btn-xs muted" title="Hapus catatan salah ketik" onclick="deleteKipTroubleEntry('${k.id}','${h.id}')">✕</button>
+        </div>
+        <div class="small" style="margin-top:3px">${esc(h.text)}</div>
+      </div>`).join('')}` : ''}
+  `, `<button class="btn btn-soft" onclick="closeModal()">Tutup</button><button class="btn btn-red" onclick="addKipTrouble('${k.id}', document.getElementById('ktCustom').value.trim())">+ Tambah Kendala</button>`);
 };
-window.setKipTrouble = function(id, tr){
+window.addKipTrouble = function(id, tr){
   const k = STATE.kips.find(x=>x.id===id);
-  if(k){
-    k.trouble = tr;
-    k.troubleHistory = Array.isArray(k.troubleHistory) ? k.troubleHistory : [];
-    if(tr){
-      const dup = k.troubleHistory.some(h => String(h.text||'').toLowerCase() === tr.toLowerCase() && h.stage === k.status);
-      if(!dup) k.troubleHistory.push({stage: k.status, time: nowTime(), text: tr});
-    }
-    saveState('Kendala KIP', k.noKip + ': ' + (tr||'Kendala teratasi'));
-  }
-  closeModal(); render();
+  if(!k) return;
+  if(!tr){ toast('Pilih atau ketik kendalanya dulu'); return; }
+  k.troubleHistory = Array.isArray(k.troubleHistory) ? k.troubleHistory : [];
+  k.troubleHistory.push({id: uid('th'), stage: k.status, time: nowTime(), resolvedTime: k.status==='Kirim Coating'?nowTime():'', text: tr});
+  if(k.status !== 'Kirim Coating') k.trouble = tr;
+  saveState('Kendala KIP', k.noKip + ' [' + k.status + ']: ' + tr);
+  closeModal(); render(); toast('Kendala tercatat di histori ' + k.status + '!');
+};
+window.resolveKipTroubleNow = function(id){
+  const k = STATE.kips.find(x=>x.id===id);
+  if(!k) return;
+  resolveOpenTroubles(k, nowTime());
+  saveState('Kendala Teratasi', k.noKip + ' (histori tersimpan)');
+  closeModal(); render(); toast('Kendala ditandai teratasi, histori tetap tersimpan!');
+};
+window.deleteKipTroubleEntry = function(kipId, thId){
+  const k = STATE.kips.find(x=>x.id===kipId);
+  if(!k) return;
+  k.troubleHistory = (k.troubleHistory||[]).filter(h=>h.id!==thId);
+  const openOne = k.troubleHistory.slice().reverse().find(h=>!h.resolvedTime);
+  k.trouble = openOne ? openOne.text : '';
+  saveState('Hapus Histori Kendala', k.noKip);
+  openKipTroubleModal(kipId); render();
 };
 window.deleteKip = function(id){
   const k = STATE.kips.find(x=>x.id===id);
@@ -2643,21 +3288,320 @@ window.deleteStockItem = function(id){
 window.openLemDispatchModal = function(id){
   const s = STATE.stocks.find(x=>x.id===id);
   if(!s) return;
-  showModal('Kirim Tong ' + s.name + ' ke Coating', `
-    <div class="muted" style="margin-bottom:8px">Stok tersedia: <b>${fmtNum(s.kg,0)} kg</b>. Catat sesuai timbangan tong (mis. 196 kg / 150 kg).</div>
-    <div class="field"><label>Berat Tong Dikirim (kg)</label><input type="number" id="ldKg" value="196"></div>
+  const cur = Number(s.kg)||0;
+  const defTake = Math.min(cur > 0 ? cur : 196, 196);
+  showModal('Ambil / Kirim ' + s.name + ' ke Coating', `
+    <div class="alert alert-info" id="ldPreview">
+      Stok Sekarang: <b>${fmtNum(cur,0)} kg</b> → Diambil: <b>${fmtNum(defTake,0)} kg</b> → Sisa Stok: <b>${fmtNum(Math.max(0, cur-defTake),0)} kg</b>
+    </div>
+    <div class="field"><label>Jumlah Diambil / Dikirim (kg)</label><input type="number" id="ldKg" value="${defTake}" oninput="updateLemPreview('${s.id}', this.value)"></div>
     <div class="field"><label>Catatan (Tong ke berapa / Operator)</label><input id="ldNote" placeholder="Mis: Tong ke-2 dikirim ke Coating"></div>
-  `, `<button class="btn btn-soft" onclick="closeModal()">Batal</button><button class="btn btn-primary" onclick="saveLemDispatch('${id}')">Catat Kirim</button>`);
+  `, `<button class="btn btn-soft" onclick="closeModal()">Batal</button><button class="btn btn-primary" onclick="saveLemDispatch('${id}')">Catat Pengambilan</button>`);
+};
+window.updateLemPreview = function(id, val){
+  const s = STATE.stocks.find(x=>x.id===id);
+  const el = document.getElementById('ldPreview');
+  if(!s || !el) return;
+  const cur = Number(s.kg)||0;
+  const take = Math.max(0, Number(val)||0);
+  const sisa = Math.max(0, cur - take);
+  el.innerHTML = 'Stok Sekarang: <b>' + fmtNum(cur,0) + ' kg</b> → Diambil: <b>' + fmtNum(take,0) + ' kg</b> → Sisa Stok: <b>' + fmtNum(sisa,0) + ' kg</b>' + (take > cur ? ' <span style="color:#dc2626">(Melebihi stok tercatat!)</span>' : '');
 };
 window.saveLemDispatch = function(id){
   const s = STATE.stocks.find(x=>x.id===id);
   if(!s) return;
-  const kg = Number(document.getElementById('ldKg').value)||0;
-  if(kg<=0){ toast('Masukkan berat kg'); return; }
-  s.kg = Math.max(0, (Number(s.kg)||0) - kg);
-  STATE.lemDispatches.unshift({id:uid('ld'), stockId:s.id, stockName:s.name, date:todayISO(), time:nowTime(), kg, note:document.getElementById('ldNote').value.trim()});
-  saveState('Kirim Lem', s.name + ' ' + kg + ' kg ke Coating');
-  closeModal(); render(); toast('Pengiriman lem dicatat!');
+  const kg = Math.max(0, Number(document.getElementById('ldKg').value)||0);
+  if(kg<=0){ toast('Masukkan berat kg yang diambil'); return; }
+  const beforeKg = Number(s.kg)||0;
+  const afterKg = Math.max(0, beforeKg - kg);
+  s.kg = afterKg;
+  STATE.lemDispatches.unshift({id:uid('ld'), stockId:s.id, stockName:s.name, date:todayISO(), time:nowTime(), kg, beforeKg, afterKg, note:document.getElementById('ldNote').value.trim()});
+  saveState('Ambil/Kirim Lem', s.name + ' -' + kg + ' kg (Sisa ' + afterKg + ' kg)');
+  closeModal(); render(); toast('Tercatat! Sisa ' + s.name + ': ' + fmtNum(afterKg,0) + ' kg');
+};
+window.deleteLemDispatch = function(did){
+  const d = STATE.lemDispatches.find(x=>x.id===did);
+  if(!d) return;
+  if(!confirm('Batalkan catatan pengambilan ' + d.stockName + ' (' + d.kg + ' kg) dan kembalikan ke stok?')) return;
+  const s = STATE.stocks.find(x=>x.id===d.stockId);
+  if(s) s.kg = (Number(s.kg)||0) + (Number(d.kg)||0);
+  STATE.lemDispatches = STATE.lemDispatches.filter(x=>x.id!==did);
+  saveState('Batal Ambil Lem', d.stockName + ' +' + d.kg + ' kg');
+  render(); toast('Pengambilan dibatalkan & stok dikembalikan.');
+};
+
+// ===== LOT PRODUKSI UNCOLOR (SOL) & LEM =====
+window.setLotFilter = function(f){ UI.lotFilter = f; render(); };
+window.updateLotSearch = function(val){
+  UI.lotSearch = val;
+  const lb = buildLotBodyHtml();
+  const sw = document.getElementById('lotStatsWrap');
+  const cw = document.getElementById('lotCardsWrap');
+  const x = document.getElementById('lotClearBtn');
+  if(sw) sw.innerHTML = lb.statsHtml;
+  if(cw) cw.innerHTML = lb.cardsHtml;
+  if(x) x.style.display = val ? 'inline-flex' : 'none';
+};
+window.openLotModal = function(editId, prefillStockId){
+  if(!STATE.stocks.length){ toast('Tambahkan dulu jenis Uncolor atau Lem di tab Uncolor & Lem'); return; }
+  const b = editId ? STATE.lotBatches.find(x=>x.id===editId) : null;
+  const initStockId = b ? b.stockId : (prefillStockId || (STATE.stocks[0] ? STATE.stocks[0].id : ''));
+  const initDate = b ? b.date : (UI.lotDate || todayISO());
+  const bt = (b && b.times) ? b.times : {};
+  const stockOpts = STATE.stocks.map(s=>`<option value="${s.id}" ${s.id===initStockId?'selected':''}>[${esc(s.category)}] ${esc(s.name)} (Stok: ${fmtNum(s.kg,0)} kg)</option>`).join('');
+  showModal(b ? 'Edit Lot Produksi' : 'Buat Lot Produksi Baru (Uncolor / Lem)', `
+    <input type="hidden" id="ltEditId" value="${b?b.id:''}">
+    <div id="ltLiveAlert"></div>
+    <div class="grid-2">
+      <div class="field"><label>No. Lot / Batch</label><input id="ltNo" value="${esc(b?b.lotNo:nextSeqCode(STATE.lotBatches,'lotNo','LOT-'))}"></div>
+      <div class="field"><label>Tanggal</label><input type="date" id="ltDate" value="${esc(initDate)}"></div>
+    </div>
+    <div class="field"><label>Pilih Uncolor / Sol atau Lem</label><select id="ltStock" onchange="updateLotLiveAlert()">${stockOpts}</select></div>
+    <div class="grid-2">
+      <div class="field"><label>Target Berat Batch (kg)</label><input type="number" id="ltKg" value="${b?b.targetKg:700}"></div>
+      <div class="field"><label>Tahap / Status</label>
+        <select id="ltStatus">
+          ${['Instruksi','Persiapan Cairan','Persiapan Serbuk','Proses Mixing','Selesai'].map(st=>`<option ${b&&b.status===st?'selected':''}>${st}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    ${b ? `<div class="field"><label>Berat Aktual Jadi Masuk Stok (kg — dipakai saat status Selesai)</label><input type="number" id="ltActKg" value="${b.actualKg||b.targetKg||0}"></div>` : ''}
+    ${b ? `<div class="section-label" style="margin-top:4px">Koreksi Jejak Jam Produksi (Opsional)</div>
+    <div class="grid-3" style="margin-bottom:10px">
+      <div class="field" style="margin-bottom:4px"><label>Turun</label><input type="time" id="ltT1" value="${esc(bt.instruksi||'')}" style="padding:6px"></div>
+      <div class="field" style="margin-bottom:4px"><label>Cairan</label><input type="time" id="ltT2" value="${esc(bt.cairan||'')}" style="padding:6px"></div>
+      <div class="field" style="margin-bottom:4px"><label>Serbuk</label><input type="time" id="ltT3" value="${esc(bt.serbuk||'')}" style="padding:6px"></div>
+      <div class="field" style="margin-bottom:4px"><label>Mixing</label><input type="time" id="ltT4" value="${esc(bt.mixing||'')}" style="padding:6px"></div>
+      <div class="field" style="margin-bottom:4px"><label>Selesai</label><input type="time" id="ltT5" value="${esc(bt.selesai||'')}" style="padding:6px"></div>
+    </div>` : ''}
+    <div class="field"><label>Catatan / Instruksi Operator</label><textarea id="ltNote" placeholder="Mis: Lot resin baru, cek urutan tuang DINP, atau untuk kebutuhan besok pagi...">${esc(b?b.note:'')}</textarea></div>
+  `, `<button class="btn btn-soft" onclick="closeModal()">Batal</button><button class="btn btn-primary" onclick="saveLot()">Simpan Lot</button>`);
+  updateLotLiveAlert();
+};
+window.updateLotLiveAlert = function(){
+  const box = document.getElementById('ltLiveAlert');
+  const sel = document.getElementById('ltStock');
+  if(!box || !sel) return;
+  const st = STATE.stocks.find(x=>x.id===sel.value);
+  if(!st){ box.innerHTML = ''; return; }
+  const fld = STATE.folders.find(f=>f.title.toLowerCase()===st.name.toLowerCase());
+  const pinned = fld ? (fld.entries||[]).filter(e=>e.pinned) : [];
+  if(pinned.length){
+    box.innerHTML = `<div class="alert alert-warn"><b>⚠️ PERHATIAN SEBELUM BIKIN ${esc(st.name)}:</b><br>${esc(pinned[0].issue||'')}${pinned[0].solution?' → '+esc(pinned[0].solution):''}</div>`;
+  } else {
+    box.innerHTML = '';
+  }
+};
+window.saveLot = function(){
+  const editId = document.getElementById('ltEditId').value;
+  const lotNo = document.getElementById('ltNo').value.trim() || 'LOT';
+  const date = document.getElementById('ltDate').value || todayISO();
+  const stockId = document.getElementById('ltStock').value;
+  const st = STATE.stocks.find(x=>x.id===stockId);
+  if(!st){ toast('Pilih jenis Uncolor atau Lem dulu'); return; }
+  const targetKg = Math.max(0, Number(document.getElementById('ltKg').value)||0);
+  const status = document.getElementById('ltStatus').value;
+  const note = document.getElementById('ltNote').value.trim();
+  const t = nowTime();
+
+  if(editId){
+    const b = STATE.lotBatches.find(x=>x.id===editId);
+    if(b){
+      const actEl = document.getElementById('ltActKg');
+      const newActualKg = actEl ? Math.max(0, Number(actEl.value)||0) : targetKg;
+      // Rekonsiliasi stok jika sebelumnya lot sudah masuk stok
+      if(b.stockAdded){
+        const oldSt = STATE.stocks.find(x=>x.id===b.stockId);
+        const oldAdded = Math.max(0, Number(b.actualKg || b.targetKg) || 0);
+        if(oldSt && oldAdded > 0) oldSt.kg = Math.max(0, (Number(oldSt.kg)||0) - oldAdded);
+        b.stockAdded = false;
+      }
+      b.times = {
+        instruksi: (document.getElementById('ltT1') ? document.getElementById('ltT1').value : '') || (b.times && b.times.instruksi) || '',
+        cairan: (document.getElementById('ltT2') ? document.getElementById('ltT2').value : '') || '',
+        serbuk: (document.getElementById('ltT3') ? document.getElementById('ltT3').value : '') || '',
+        mixing: (document.getElementById('ltT4') ? document.getElementById('ltT4').value : '') || '',
+        selesai: (document.getElementById('ltT5') ? document.getElementById('ltT5').value : '') || ''
+      };
+      if(status==='Persiapan Cairan' && !b.times.cairan) b.times.cairan = t;
+      if(status==='Persiapan Serbuk' && !b.times.serbuk) b.times.serbuk = t;
+      if(status==='Proses Mixing' && !b.times.mixing) b.times.mixing = t;
+      if(status==='Selesai'){
+        if(!b.times.selesai) b.times.selesai = t;
+        resolveOpenTroubles(b, t);
+        const addKg = newActualKg > 0 ? newActualKg : targetKg;
+        if(addKg > 0){
+          st.kg = (Number(st.kg)||0) + addKg;
+          if(st.planKg > 0) st.planKg = Math.max(0, st.planKg - addKg);
+          b.stockAdded = true;
+        }
+        b.actualKg = addKg;
+      } else {
+        b.actualKg = newActualKg || targetKg;
+      }
+      Object.assign(b, {lotNo, date, stockId:st.id, stockName:st.name, category:st.category, targetKg, note, status});
+      saveState('Edit Lot', lotNo + ' ' + st.name + ' (' + status + ')');
+    }
+  } else {
+    const times = {instruksi:t, cairan:'', serbuk:'', mixing:'', selesai:''};
+    if(status==='Persiapan Cairan') times.cairan = t;
+    if(status==='Persiapan Serbuk') times.serbuk = t;
+    if(status==='Proses Mixing') times.mixing = t;
+    let stockAdded = false;
+    if(status==='Selesai'){
+      times.selesai = t;
+      if(targetKg > 0){
+        st.kg = (Number(st.kg)||0) + targetKg;
+        if(st.planKg > 0) st.planKg = Math.max(0, st.planKg - targetKg);
+        stockAdded = true;
+      }
+    }
+    STATE.lotBatches.unshift({
+      id: uid('lot'), date, lotNo, stockId:st.id, stockName:st.name, category:st.category,
+      targetKg, actualKg: targetKg, status, stockAdded,
+      times, trouble:'', troubleHistory:[], note
+    });
+    UI.dapurSub = 'lot';
+    if(UI.lotDate && UI.lotDate !== date) UI.lotDate = date;
+    if(UI.lotFilter !== 'ALL' && UI.lotFilter !== status) UI.lotFilter = 'ALL';
+    saveState('Lot Baru', lotNo + ' - ' + st.name + ' (' + targetKg + ' kg)');
+  }
+  closeModal(); render(); toast('Lot Produksi tersimpan!');
+};
+window.advanceLot = function(id){
+  const b = STATE.lotBatches.find(x=>x.id===id);
+  if(!b) return;
+  const t = nowTime();
+  b.times = b.times || {};
+  if(b.status==='Instruksi'){
+    resolveOpenTroubles(b, t);
+    b.status = 'Persiapan Cairan';
+    b.times.cairan = t;
+  } else if(b.status==='Persiapan Cairan'){
+    resolveOpenTroubles(b, t);
+    b.status = 'Persiapan Serbuk';
+    b.times.serbuk = t;
+  } else if(b.status==='Persiapan Serbuk'){
+    resolveOpenTroubles(b, t);
+    b.status = 'Proses Mixing';
+    b.times.mixing = t;
+  } else if(b.status==='Proses Mixing'){
+    // Konfirmasi berat jadi aktual agar langsung masuk ke stok Uncolor/Lem
+    showModal('Selesai & Masuk Stok (' + b.lotNo + ')', `
+      <div class="muted" style="margin-bottom:8px"><b>${esc(b.stockName)}</b> (${esc(b.category)}) selesai jam <b>${t}</b>. Berat jadi akan otomatis ditambahkan ke stok sekarang, dan seluruh histori kendala tetap tersimpan.</div>
+      <div class="field"><label>Berat Aktual Jadi Masuk Stok (kg)</label><input type="number" id="ltDoneKg" value="${b.targetKg}"></div>
+    `, `<button class="btn btn-soft" onclick="closeModal()">Batal</button><button class="btn btn-green" onclick="confirmFinishLot('${b.id}')">✓ Selesai & Tambah Stok</button>`);
+    return;
+  }
+  saveState('Progres Lot', b.lotNo + ' -> ' + b.status + ' (' + t + ')');
+  render(); toast(b.lotNo + ' → ' + b.status);
+};
+window.confirmFinishLot = function(id){
+  const b = STATE.lotBatches.find(x=>x.id===id);
+  if(!b) return;
+  const t = nowTime();
+  const actualKg = Math.max(0, Number(document.getElementById('ltDoneKg').value)||0);
+  resolveOpenTroubles(b, t);
+  b.status = 'Selesai';
+  b.times = b.times || {};
+  b.times.selesai = t;
+  b.actualKg = actualKg;
+  if(!b.stockAdded && actualKg > 0){
+    const st = STATE.stocks.find(x=>x.id===b.stockId);
+    if(st){
+      st.kg = (Number(st.kg)||0) + actualKg;
+      if(st.planKg > 0) st.planKg = Math.max(0, st.planKg - actualKg);
+    }
+    b.stockAdded = true;
+  }
+  saveState('Lot Selesai', b.lotNo + ' ' + b.stockName + ' +' + actualKg + ' kg');
+  closeModal(); render(); toast(b.lotNo + ' selesai! +' + fmtNum(actualKg,0) + ' kg masuk stok.');
+};
+window.openLotTroubleModal = function(id){
+  const b = STATE.lotBatches.find(x=>x.id===id);
+  if(!b) return;
+  const stagePresets = {
+    'Instruksi': ['Tidak Ada Tong / Tangki Penuh','Cairan Belum DO / Habis','Serbuk Belum DO / Habis','Tong Belum Bersih','Operator Diperbantukan'],
+    'Persiapan Cairan': ['Tidak Ada Tong / Tangki Penuh','Cairan Belum DO / Habis','Pompa / Timbangan Trouble','Tong Belum Bersih','Operator Diperbantukan'],
+    'Persiapan Serbuk': ['Serbuk Belum DO / Habis','Resin / Omya Habis','Operator Diperbantukan','Timbangan Trouble'],
+    'Proses Mixing': ['Mixer Stop / Error','Mati Lampu / Listrik','Viskositas Kental / Adjust','Operator Tidak Ada / Diperbantukan','Pending'],
+    'Selesai': ['Tidak Ada Tong / Tangki Penuh','Cairan Belum DO / Habis','Serbuk Belum DO / Habis','Mixer / Mesin Trouble']
+  };
+  const presets = stagePresets[b.status] || ['Tidak Ada Tong / Tangki Penuh','Cairan Belum DO / Habis','Serbuk Belum DO / Habis','Mixer / Mesin Trouble','Operator Diperbantukan'];
+  const hist = b.troubleHistory || [];
+  showModal('Kendala & Histori — ' + b.lotNo + ' (' + b.status + ')', `
+    <div class="muted" style="margin-bottom:8px">Histori kendala pada tahap <b>${esc(b.status)}</b> akan tetap tercatat permanen meskipun lot pindah tahap atau selesai.</div>
+    <div class="section-label">Tambah Cepat untuk Tahap "${esc(b.status)}"</div>
+    <div class="flex-wrap" style="margin-bottom:10px">
+      ${presets.map(p=>`<button class="btn btn-soft-red btn-xs" data-tr="${esc(p)}" onclick="addLotTrouble('${b.id}',this.dataset.tr)">+ ${esc(p)}</button>`).join('')}
+    </div>
+    ${b.trouble ? `<div style="margin-bottom:10px"><button class="btn btn-soft-green btn-sm btn-block" onclick="resolveLotTroubleNow('${b.id}')">✓ Tandai Kendala Aktif Teratasi (Histori Tetap Tersimpan)</button></div>` : ''}
+    <div class="field"><label>Atau Tulis Detail Kendala Lain</label><input id="ltTrCustom" placeholder="Mis: Tunggu tong kosong 40 mnt, TXIB habis..."></div>
+    ${hist.length ? `<div class="section-label" style="margin-top:10px">Daftar Histori Kendala Lot Ini (${hist.length})</div>
+      ${hist.map(h=>`<div class="item-row" style="padding:7px 9px;margin-bottom:6px">
+        <div class="flex-between">
+          <div>
+            <span class="badge ${!h.resolvedTime&&b.trouble?'b-red':'b-amber'}" style="font-size:10px">${esc(h.stage)}</span>
+            <span class="muted" style="margin-left:5px;font-size:11px">${esc(fmtTroubleTimeSpan(h))}</span>
+          </div>
+          <button class="btn btn-xs muted" title="Hapus catatan salah ketik" onclick="deleteLotTroubleEntry('${b.id}','${h.id}')">✕</button>
+        </div>
+        <div class="small" style="margin-top:3px">${esc(h.text)}</div>
+      </div>`).join('')}` : ''}
+  `, `<button class="btn btn-soft" onclick="closeModal()">Tutup</button><button class="btn btn-red" onclick="addLotTrouble('${b.id}', document.getElementById('ltTrCustom').value.trim())">+ Tambah Kendala</button>`);
+};
+window.addLotTrouble = function(id, tr){
+  const b = STATE.lotBatches.find(x=>x.id===id);
+  if(!b) return;
+  if(!tr){ toast('Pilih atau ketik kendalanya dulu'); return; }
+  b.troubleHistory = Array.isArray(b.troubleHistory) ? b.troubleHistory : [];
+  b.troubleHistory.push({id: uid('th'), stage: b.status, time: nowTime(), resolvedTime: b.status==='Selesai'?nowTime():'', text: tr});
+  if(b.status !== 'Selesai') b.trouble = tr;
+  saveState('Kendala Lot', b.lotNo + ' [' + b.status + ']: ' + tr);
+  closeModal(); render(); toast('Kendala tercatat di histori ' + b.status + '!');
+};
+window.resolveLotTroubleNow = function(id){
+  const b = STATE.lotBatches.find(x=>x.id===id);
+  if(!b) return;
+  resolveOpenTroubles(b, nowTime());
+  saveState('Kendala Lot Teratasi', b.lotNo);
+  closeModal(); render(); toast('Kendala ditandai teratasi, histori tetap tersimpan!');
+};
+window.deleteLotTroubleEntry = function(lotId, thId){
+  const b = STATE.lotBatches.find(x=>x.id===lotId);
+  if(!b) return;
+  b.troubleHistory = (b.troubleHistory||[]).filter(h=>h.id!==thId);
+  const openOne = b.troubleHistory.slice().reverse().find(h=>!h.resolvedTime);
+  b.trouble = openOne ? openOne.text : '';
+  saveState('Hapus Histori Lot', b.lotNo);
+  openLotTroubleModal(lotId); render();
+};
+window.deleteLot = function(id){
+  const b = STATE.lotBatches.find(x=>x.id===id);
+  if(!b) return;
+  showModal('Hapus Lot Produksi: ' + b.lotNo, `
+    <div class="small" style="margin-bottom:10px">Yakin ingin menghapus <b>${esc(b.lotNo)} — ${esc(b.stockName)}</b> (${fmtNum(b.actualKg||b.targetKg,0)} kg)?</div>
+    ${b.stockAdded ? `<div class="alert alert-info">
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin:0">
+        <input type="checkbox" id="delLotRevert" checked style="width:18px;height:18px">
+        <span><b>Kurangi kembali stok ${esc(b.stockName)}</b> sebesar ${fmtNum(b.actualKg||b.targetKg,0)} kg</span>
+      </label>
+    </div>` : ''}
+  `, `<button class="btn btn-soft" onclick="closeModal()">Batal</button><button class="btn btn-red" onclick="confirmDeleteLot('${b.id}')">Ya, Hapus</button>`);
+};
+window.confirmDeleteLot = function(id){
+  const b = STATE.lotBatches.find(x=>x.id===id);
+  if(!b){ closeModal(); return; }
+  const cb = document.getElementById('delLotRevert');
+  let reverted = false;
+  if(cb && cb.checked && b.stockAdded){
+    const st = STATE.stocks.find(x=>x.id===b.stockId);
+    if(st) st.kg = Math.max(0, (Number(st.kg)||0) - (Number(b.actualKg||b.targetKg)||0));
+    reverted = true;
+  }
+  STATE.lotBatches = STATE.lotBatches.filter(x=>x.id!==id);
+  saveState('Hapus Lot', b.lotNo + (reverted ? ' (stok dikoreksi)' : ''));
+  closeModal(); render(); toast('Lot dihapus' + (reverted ? ' & stok dikoreksi.' : '.'));
 };
 
 // Sisa Coating
@@ -2844,9 +3788,10 @@ window.copyFormulaWA = function(){
 // 7. Buku Warna / Folder Catatan
 window.updateWarnaSearch = function(val){
   UI.warnaSearch = val;
-  render();
-  const inp = document.getElementById('warnaSearchInput');
-  if(inp){ inp.focus(); inp.setSelectionRange(val.length, val.length); }
+  const cw = document.getElementById('warnaCardsWrap');
+  const x = document.getElementById('warnaClearBtn');
+  if(cw) cw.innerHTML = buildWarnaCardsHtml();
+  if(x) x.style.display = val ? 'inline-flex' : 'none';
 };
 window.openFolderDirect = function(fid){ UI.tab='warna'; UI.openFolderId=fid; render(); };
 window.openStockFolder = function(stockId){
@@ -3001,6 +3946,7 @@ window.saveIdea = function(){
     if(ex){ obj.date = ex.date || obj.date; Object.assign(ex, obj); }
   } else {
     STATE.ideas.unshift(Object.assign({id:uid('id')}, obj));
+    if(UI.ideFilter !== 'ALL' && UI.ideFilter !== obj.cat) UI.ideFilter = 'ALL';
   }
   saveState('Ide/Pengajuan', title); closeModal(); render();
 };
@@ -3011,20 +3957,265 @@ window.deleteIdea = function(id){
 };
 
 // 9. Header Modals: Audit & Settings
-window.openAuditModal = function(){
-  showModal('🕒 Riwayat Aktivitas (Audit Trail)', `
-    ${STATE.audit.length ? STATE.audit.slice(0,40).map(a=>`<div style="padding:7px 0;border-bottom:1px solid #f1f5f9">
+function getDailyArchiveSnapshot(iso){
+  const dayStats = getDayStats(iso);
+  const kips = STATE.kips.filter(k => k.date === iso);
+  const lots = STATE.lotBatches.filter(b => b.date === iso);
+  const briefings = STATE.briefingNotes.filter(n => n.date === iso || n.doneDate === iso);
+  const shift2 = STATE.shift2Jobs.filter(j => j.date === iso);
+  const lems = STATE.lemDispatches.filter(d => d.date === iso);
+  const ideas = STATE.ideas.filter(i => i.date === iso);
+  const folderEntries = [];
+  STATE.folders.forEach(f => {
+    (f.entries||[]).filter(e => e.date === iso).forEach(e => {
+      folderEntries.push({folderTitle: f.title, category: f.category, entry: e});
+    });
+  });
+  const audits = STATE.audit.filter(a => String(a.ts||'').startsWith(iso));
+  return {iso, dayStats, kips, lots, briefings, shift2, lems, ideas, folderEntries, audits};
+}
+
+function renderDailyArchiveBody(){
+  const tabsHtml = `<div class="subtabs" style="margin-bottom:10px">
+    <button class="subtab ${UI.archiveTab==='date'?'active':''}" onclick="UI.archiveTab='date';openDailyArchiveModal()">📅 Rekap per Tanggal</button>
+    <button class="subtab ${UI.archiveTab==='search'?'active':''}" onclick="UI.archiveTab='search';openDailyArchiveModal()">🔍 Cari Semua Waktu</button>
+    <button class="subtab ${UI.archiveTab==='audit'?'active':''}" onclick="UI.archiveTab='audit';openDailyArchiveModal()">🕒 Log Aktivitas (${STATE.audit.length})</button>
+  </div>`;
+
+  if(UI.archiveTab === 'audit'){
+    return tabsHtml + (STATE.audit.length ? STATE.audit.slice(0,120).map(a=>`<div style="padding:7px 0;border-bottom:1px solid #f1f5f9">
       <div class="flex-between"><b class="small">${esc(a.action)}</b><span class="muted">${esc(a.ts)}</span></div>
       ${a.detail?`<div class="muted">${esc(a.detail)}</div>`:''}
-    </div>`).join('') : '<div class="empty-box">Belum ada riwayat.</div>'}
-  `);
+    </div>`).join('') : '<div class="empty-box">Belum ada log aktivitas.</div>');
+  }
+
+  if(UI.archiveTab === 'search'){
+    const q = (UI.archiveQuery||'').trim().toLowerCase();
+    const hits = [];
+    if(q.length >= 2){
+      STATE.briefingNotes.forEach(n=>{
+        const hay = (n.text+' '+n.cat+' '+(n.audience||'')+' '+(n.doneDate||n.date)).toLowerCase();
+        if(hay.includes(q)) hits.push({date:n.doneDate||n.date, type:'Briefing', badge:'b-purple', title:n.cat + (n.done?' (✓ Sudah Disampaikan'+(n.doneTime?' '+n.doneTime:'')+')':' (Belum)'), desc:n.text});
+      });
+      STATE.kips.forEach(k=>{
+        const trs = (k.troubleHistory||[]).map(h=>'['+h.stage+(h.time?' '+h.time:'')+'] '+h.text).join(' | ');
+        const hay = (k.noKip+' '+k.desain+' '+k.warna+' '+k.note+' '+trs).toLowerCase();
+        if(hay.includes(q)) hits.push({date:k.date, type:'Order KIP', badge:'b-blue', title:k.noKip+' — '+k.desain+' '+k.warna+' ('+k.status+')', desc:trs || k.note || (fmtNum(k.meter,0)+' m')});
+      });
+      STATE.lotBatches.forEach(b=>{
+        const trs = (b.troubleHistory||[]).map(h=>'['+h.stage+(h.time?' '+h.time:'')+'] '+h.text).join(' | ');
+        const hay = (b.lotNo+' '+b.stockName+' '+b.category+' '+b.note+' '+trs).toLowerCase();
+        if(hay.includes(q)) hits.push({date:b.date, type:'Lot Produksi', badge:'b-green', title:b.lotNo+' — '+b.stockName+' ('+b.status+')', desc:trs || b.note || (fmtNum(b.targetKg,0)+' kg')});
+      });
+      STATE.ideas.forEach(i=>{
+        const hay = (i.title+' '+i.cat+' '+i.impact+' '+i.note).toLowerCase();
+        if(hay.includes(q)) hits.push({date:i.date, type:'Ide/Improve', badge:'b-amber', title:'['+i.cat+'] '+i.title+' ('+i.status+')', desc:i.impact||i.note||''});
+      });
+      STATE.folders.forEach(f=>{
+        (f.entries||[]).forEach(e=>{
+          const hay = (f.title+' '+e.issue+' '+e.printingAdjust+' '+e.solution).toLowerCase();
+          if(hay.includes(q)) hits.push({date:e.date, type:'Buku Warna', badge:'b-amber', title:f.title, desc:(e.printingAdjust?'Printing: '+e.printingAdjust+' | ':'')+(e.issue||e.solution||'')});
+        });
+      });
+      hits.sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
+    }
+    return tabsHtml + `
+      <div class="muted" style="margin-bottom:6px">Cari di seluruh sejarah: materi briefing lama, trouble tong/monyl/mixer, KIP, Lot Uncolor/Lem, Buku Warna, hingga Ide Improve.</div>
+      <div class="field"><input id="archGlobalSearch" type="text" placeholder="Ketik minimal 2 huruf (mis: tong, mixer, aturan, Hammer)..." value="${esc(UI.archiveQuery||'')}" oninput="updateArchiveGlobalSearch(this.value)"></div>
+      <div id="archGlobalHits">${renderArchiveSearchHits(hits, q)}</div>
+    `;
+  }
+
+  // Tab: Rekap per Tanggal (360-degree view of ANY date)
+  const iso = UI.archiveDate || todayISO();
+  const snap = getDailyArchiveSnapshot(iso);
+  const availDates = getAllHistoryDates().slice(0, 12);
+  const st = snap.dayStats;
+  const totalItems = snap.kips.length + snap.lots.length + snap.briefings.length + snap.shift2.length + snap.lems.length + snap.ideas.length + snap.folderEntries.length + (st.detail ? 1 : 0);
+
+  let h = tabsHtml + `
+    <div class="flex-row" style="margin-bottom:8px">
+      <input type="date" value="${esc(iso)}" onchange="UI.archiveDate=this.value||todayISO();openDailyArchiveModal()" style="flex:1">
+      <button class="btn btn-soft btn-xs" onclick="UI.archiveDate=todayISO();openDailyArchiveModal()">Hari Ini</button>
+      <button class="btn btn-soft btn-xs" onclick="UI.archiveDate=offsetISO(-1);openDailyArchiveModal()">Kemarin</button>
+    </div>
+    ${availDates.length ? `<div class="subtabs" style="margin-bottom:10px">
+      ${availDates.map(d=>`<button class="subtab ${d===iso?'active':''}" style="padding:5px 10px;font-size:11px" onclick="UI.archiveDate='${d}';openDailyArchiveModal()">${fmtShortDate(d)}</button>`).join('')}
+    </div>` : ''}
+    <div class="card" style="background:#0f172a;color:#fff;padding:11px 12px;margin-bottom:10px">
+      <div class="flex-between">
+        <div>
+          <div style="font-size:11px;color:#fbbf24;font-weight:800">REKAP LENGKAP TANGGAL</div>
+          <div style="font-size:16px;font-weight:900">${fmtDateID(iso)}</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:16px;font-weight:900;color:#34d399">${fmtNum(st.meter,0)} m</div>
+          <div style="font-size:11px;color:#cbd5e1">${fmtNum(st.kg,0)} kg • ${esc(st.source)}</div>
+          <button class="btn btn-xs" style="background:rgba(255,255,255,.16);color:#fff;margin-top:4px" onclick="openRecapModal(UI.archiveDate||todayISO())">✏️ Edit Rekap</button>
+        </div>
+      </div>
+      ${st.detail ? `<div style="margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.15);font-size:12px;color:#fde68a">📝 [${esc(st.statusNote||'Catatan')}] ${esc(st.detail)}</div>` : ''}
+    </div>`;
+
+  if(!totalItems && !st.meter){
+    h += `<div class="empty-box">Tidak ada catatan aktivitas pada tanggal ${fmtDateID(iso)}. Pilih tanggal lain di atas.</div>`;
+    return h;
+  }
+
+  // 1. Briefing & Info Baru
+  h += `<div class="section-label">📣 Materi Briefing & Info ke Operator (${snap.briefings.length})</div>`;
+  if(snap.briefings.length){
+    h += snap.briefings.map(n=>`<div class="item-row" style="padding:8px 10px">
+      <div class="flex-between">
+        <span class="badge b-purple" style="font-size:10px">${esc(n.cat)} • ${esc(n.audience||'Semua')}</span>
+        <span class="badge ${n.done?'b-green':'b-amber'}" style="font-size:10px">${n.done?'✓ Disampaikan'+(n.doneTime?' '+esc(n.doneTime):''):'Belum'}</span>
+      </div>
+      <div class="small" style="margin-top:4px">${esc(n.text)}</div>
+    </div>`).join('');
+  } else h += `<div class="muted" style="margin-bottom:10px">Tidak ada catatan briefing tanggal ini.</div>`;
+
+  // 2. Order KIP & Trouble Step-by-Step
+  h += `<div class="section-label" style="margin-top:10px">🎨 Order KIP & Histori Trouble (${snap.kips.length})</div>`;
+  if(snap.kips.length){
+    h += snap.kips.map(k=>{
+      const t = k.times || {};
+      return `<div class="item-row" style="padding:8px 10px">
+        <div class="flex-between"><b class="small">${esc(k.noKip)} — ${esc(k.desain)} ${esc(k.warna)} (${fmtNum(k.meter,0)} m)</b><span class="badge b-blue" style="font-size:10px">${esc(k.status)}</span></div>
+        <div class="muted" style="font-size:11px">Turun:${esc(t.turun||'-')} | Color:${esc(t.coloring||'-')} | ACC:${esc(t.acc||'-')} | Filter:${esc(t.filtering||'-')} | Kirim:${esc(t.kirim||'-')}</div>
+        ${renderTroubleHistoryBox(k.troubleHistory, k.trouble)}
+      </div>`;
+    }).join('');
+  } else h += `<div class="muted" style="margin-bottom:10px">Tidak ada Order KIP tercatat tanggal ini.</div>`;
+
+  // 3. Lot Produksi Uncolor & Lem
+  h += `<div class="section-label" style="margin-top:10px">🏭 Produksi Lot Uncolor/Sol & Lem (${snap.lots.length})</div>`;
+  if(snap.lots.length){
+    h += snap.lots.map(b=>{
+      const t = b.times || {};
+      return `<div class="item-row" style="padding:8px 10px">
+        <div class="flex-between"><b class="small">${esc(b.lotNo)} — ${esc(b.stockName)} (${fmtNum(b.actualKg||b.targetKg,0)} kg)</b><span class="badge b-green" style="font-size:10px">${esc(b.status)}</span></div>
+        <div class="muted" style="font-size:11px">Turun:${esc(t.instruksi||'-')} | Cairan:${esc(t.cairan||'-')} | Serbuk:${esc(t.serbuk||'-')} | Mix:${esc(t.mixing||'-')} | Selesai:${esc(t.selesai||'-')}</div>
+        ${renderTroubleHistoryBox(b.troubleHistory, b.trouble)}
+      </div>`;
+    }).join('');
+  } else h += `<div class="muted" style="margin-bottom:10px">Tidak ada Lot Uncolor/Lem tercatat tanggal ini.</div>`;
+
+  // 4. Job Shift 2 & Pengambilan Lem
+  if(snap.shift2.length || snap.lems.length){
+    h += `<div class="section-label" style="margin-top:10px">🌙 Shift 2 (${snap.shift2.length}) & 🚚 Ambil Lem (${snap.lems.length})</div>`;
+    snap.shift2.forEach(j=>{
+      h += `<div class="small" style="padding:4px 0;border-bottom:1px dashed #e2e8f0"><b>[Shift 2 • ${esc(j.status)}]</b> ${esc(j.type)}: ${esc(j.text)}</div>`;
+    });
+    snap.lems.forEach(d=>{
+      h += `<div class="small" style="padding:4px 0;border-bottom:1px dashed #e2e8f0"><b>[Ambil Lem ${esc(d.time)}]</b> ${esc(d.stockName)} -${fmtNum(d.kg,0)} kg${d.afterKg!==undefined?' (Sisa: '+fmtNum(d.afterKg,0)+' kg)':''}</div>`;
+    });
+  }
+
+  // 5. Buku Warna & Ide Improve
+  if(snap.folderEntries.length || snap.ideas.length){
+    h += `<div class="section-label" style="margin-top:10px">📘 Buku Warna (${snap.folderEntries.length}) & 💡 Ide / Improve (${snap.ideas.length})</div>`;
+    snap.folderEntries.forEach(fe=>{
+      h += `<div class="item-row" style="padding:7px 9px"><b class="small">📘 ${esc(fe.folderTitle)}</b><div class="small">${esc(fe.entry.issue||fe.entry.solution||'')}${fe.entry.printingAdjust?'<br><b>Printing:</b> '+esc(fe.entry.printingAdjust):''}</div></div>`;
+    });
+    snap.ideas.forEach(it=>{
+      h += `<div class="item-row" style="padding:7px 9px"><b class="small">💡 [${esc(it.cat)}] ${esc(it.title)} (${esc(it.status)})</b><div class="small">${esc(it.impact||it.note||'')}</div></div>`;
+    });
+  }
+  return h;
+}
+
+function renderArchiveSearchHits(hits, q){
+  if(q.length < 2) return '<div class="empty-box">Ketik minimal 2 huruf untuk mencari di seluruh arsip harian (Briefing, KIP, Lot Uncolor/Lem, Buku Warna, & Ide Improve).</div>';
+  if(!hits.length) return '<div class="empty-box">Tidak ditemukan hasil untuk "' + esc(q) + '".</div>';
+  return hits.slice(0,50).map(it=>`<div class="item-row" style="padding:8px 10px;cursor:pointer" data-hdate="${esc(it.date||'')}" onclick="UI.archiveDate=this.dataset.hdate;UI.archiveTab='date';openDailyArchiveModal()">
+    <div class="flex-between">
+      <span class="badge ${it.badge}" style="font-size:10px">${esc(it.type)}</span>
+      <span class="bold small">${fmtDateID(it.date)} →</span>
+    </div>
+    <div class="small bold" style="margin-top:3px">${esc(it.title)}</div>
+    ${it.desc ? `<div class="small muted" style="margin-top:2px;color:#334155">${esc(it.desc)}</div>` : ''}
+  </div>`).join('');
+}
+
+window.updateArchiveGlobalSearch = function(val){
+  UI.archiveQuery = val;
+  const q = (val||'').trim().toLowerCase();
+  const hits = [];
+  if(q.length >= 2){
+    STATE.briefingNotes.forEach(n=>{
+      const hay = (n.text+' '+n.cat+' '+(n.audience||'')+' '+(n.doneDate||n.date)).toLowerCase();
+      if(hay.includes(q)) hits.push({date:n.doneDate||n.date, type:'Briefing', badge:'b-purple', title:n.cat + (n.done?' (✓ Sudah Disampaikan'+(n.doneTime?' '+n.doneTime:'')+')':' (Belum)'), desc:n.text});
+    });
+    STATE.kips.forEach(k=>{
+      const trs = (k.troubleHistory||[]).map(h=>'['+h.stage+(h.time?' '+h.time:'')+'] '+h.text).join(' | ');
+      const hay = (k.noKip+' '+k.desain+' '+k.warna+' '+k.note+' '+trs).toLowerCase();
+      if(hay.includes(q)) hits.push({date:k.date, type:'Order KIP', badge:'b-blue', title:k.noKip+' — '+k.desain+' '+k.warna+' ('+k.status+')', desc:trs || k.note || (fmtNum(k.meter,0)+' m')});
+    });
+    STATE.lotBatches.forEach(b=>{
+      const trs = (b.troubleHistory||[]).map(h=>'['+h.stage+(h.time?' '+h.time:'')+'] '+h.text).join(' | ');
+      const hay = (b.lotNo+' '+b.stockName+' '+b.category+' '+b.note+' '+trs).toLowerCase();
+      if(hay.includes(q)) hits.push({date:b.date, type:'Lot Produksi', badge:'b-green', title:b.lotNo+' — '+b.stockName+' ('+b.status+')', desc:trs || b.note || (fmtNum(b.targetKg,0)+' kg')});
+    });
+    STATE.ideas.forEach(i=>{
+      const hay = (i.title+' '+i.cat+' '+i.impact+' '+i.note).toLowerCase();
+      if(hay.includes(q)) hits.push({date:i.date, type:'Ide/Improve', badge:'b-amber', title:'['+i.cat+'] '+i.title+' ('+i.status+')', desc:i.impact||i.note||''});
+    });
+    STATE.folders.forEach(f=>{
+      (f.entries||[]).forEach(e=>{
+        const hay = (f.title+' '+e.issue+' '+e.printingAdjust+' '+e.solution).toLowerCase();
+        if(hay.includes(q)) hits.push({date:e.date, type:'Buku Warna', badge:'b-amber', title:f.title, desc:(e.printingAdjust?'Printing: '+e.printingAdjust+' | ':'')+(e.issue||e.solution||'')});
+      });
+    });
+    hits.sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
+  }
+  const el = document.getElementById('archGlobalHits');
+  if(el) el.innerHTML = renderArchiveSearchHits(hits, q);
+};
+
+window.openDailyArchiveModal = function(iso){
+  if(iso) UI.archiveDate = iso;
+  const footer = UI.archiveTab === 'date'
+    ? `<button class="btn btn-soft-green btn-sm" onclick="copyDailyArchiveWA(UI.archiveDate||todayISO())">📲 WA</button><button class="btn btn-primary btn-sm" onclick="exportDailyFullPDF(UI.archiveDate||todayISO())">📄 PDF Rekap Tanggal Ini</button><button class="btn btn-soft" onclick="closeModal()">Tutup</button>`
+    : `<button class="btn btn-soft" onclick="closeModal()">Tutup</button>`;
+  showModal('📅 Arsip & Rekap Harian Lengkap', renderDailyArchiveBody(), footer);
+};
+window.openAuditModal = function(){ UI.archiveTab = 'audit'; openDailyArchiveModal(); };
+
+window.copyDailyArchiveWA = function(iso){
+  const snap = getDailyArchiveSnapshot(iso);
+  const st = snap.dayStats;
+  let txt = '*REKAP LENGKAP HARIAN MIXING*\n' + (STATE.settings.company||'PT KAS') + '\nTanggal: ' + fmtDateID(iso) + '\n\n';
+  txt += '*Capaian:* ' + fmtNum(st.meter,0) + ' m (' + fmtNum(st.kg,0) + ' kg)' + (st.detail ? ' — ' + st.detail : '') + '\n';
+  if(snap.briefings.length){
+    txt += '\n*Briefing / Info Disampaikan (' + snap.briefings.length + '):*\n';
+    snap.briefings.forEach((n,i)=>{ txt += (i+1)+'. ['+n.cat+'] '+n.text+(n.done?' (✓ '+(n.doneTime||'Sudah')+')':' (Belum)')+'\n'; });
+  }
+  if(snap.kips.length){
+    txt += '\n*Order KIP (' + snap.kips.length + '):*\n';
+    snap.kips.forEach(k=>{
+      const trs = (k.troubleHistory||[]).map(h=>'['+h.stage+(h.time?' '+h.time:'')+'] '+h.text).join('; ');
+      txt += '• '+k.noKip+' '+k.desain+' '+k.warna+' ('+k.status+')'+(trs?' — Trouble: '+trs:' — Lancar')+'\n';
+    });
+  }
+  if(snap.lots.length){
+    txt += '\n*Lot Uncolor/Lem (' + snap.lots.length + '):*\n';
+    snap.lots.forEach(b=>{
+      const trs = (b.troubleHistory||[]).map(h=>'['+h.stage+(h.time?' '+h.time:'')+'] '+h.text).join('; ');
+      txt += '• '+b.lotNo+' '+b.stockName+' ('+b.status+')'+(trs?' — Trouble: '+trs:' — Lancar')+'\n';
+    });
+  }
+  if(snap.ideas.length){
+    txt += '\n*Ide & Improve:*\n';
+    snap.ideas.forEach(it=>{ txt += '• ['+it.cat+'] '+it.title+' ('+it.status+')\n'; });
+  }
+  copyText(txt, 'Rekap lengkap tanggal ' + fmtShortDate(iso) + ' disalin untuk WA!');
 };
 
 window.openSettingsModal = function(){
   const s = STATE.settings;
   showModal('⚙️ Pengaturan, PWA & Backup Data', `
     <div class="alert ${UI.swActive?'alert-ok':'alert-info'}">
-      <b>Versi Aplikasi: v5.6 • Status Offline Cache (PWA):</b> ${UI.swActive ? 'AKTIF (Siap buka dalam Mode Pesawat)' : 'Mode Web Lokal (Upload index.html + sw.js + manifest.json ke Vercel lalu buka sekali online)'}
+      <b>Versi Aplikasi: v6.4 • Status Offline Cache (PWA):</b> ${UI.swActive ? 'AKTIF (Siap buka dalam Mode Pesawat)' : 'Mode Web Lokal (Upload index.html + sw.js + manifest.json ke Vercel lalu buka sekali online)'}
       <div class="small" style="margin-top:4px">Memori Lokal Terpakai: <b>${getStorageUsageKB()} KB</b> / ~5.000 KB (Cadangan IndexedDB Aktif)${s.lastBackupDate ? ' • Backup terakhir: <b>'+fmtShortDate(s.lastBackupDate)+'</b>' : ' • <span style="color:#b45309"><b>Belum pernah Export Backup</b></span>'}</div>
       <div class="flex-wrap" style="margin-top:6px">
         <button class="btn btn-soft btn-xs" onclick="checkAppUpdate()">🔄 Cek Update</button>
@@ -3055,7 +4246,7 @@ window.checkAppUpdate = function(){
   if(_swReg && _swReg.update){
     _swReg.update().then(function(){ toast('Pengecekan selesai. Muat ulang halaman jika ada versi baru.'); }).catch(function(){ toast('Sedang offline — menggunakan cache lokal.'); });
   } else {
-    toast('Aplikasi berjalan pada versi v5.6 (Offline Ready).');
+    toast('Aplikasi berjalan pada versi v6.4 (Offline Ready).');
   }
 };
 window.copySwCode = function(){ copyText(SW_SOURCE, 'Kode sw.js berhasil disalin!'); };
@@ -3096,18 +4287,18 @@ window.importBackupJSON = function(input){
   input.value = '';
 };
 window.wipeSampleData = function(){
-  if(!confirm('Kosongkan semua data contoh (KIP, rekap, folder, ide) dan sisakan daftar stok, DO, & formula untuk mulai data asli pabrik?')) return;
+  if(!confirm('Kosongkan semua data contoh (KIP, Lot Produksi, rekap, folder, ide) dan sisakan daftar stok, DO, & formula untuk mulai data asli pabrik?')) return;
   const keepSettings = Object.assign({}, STATE.settings);
   STATE = createSeedState(true);
   STATE.settings = keepSettings;
-  UI.openFolderId = null; UI.kipFilter = 'ALL'; UI.calcFormulaId = STATE.formulas[0] ? STATE.formulas[0].id : null;
+  UI.openFolderId = null; UI.kipFilter = 'ALL'; UI.lotFilter = 'ALL'; UI.calcFormulaId = STATE.formulas[0] ? STATE.formulas[0].id : null;
   saveState('Mulai Data Asli', 'Data contoh dikosongkan');
   closeModal(); render(); toast('Data contoh dibersihkan! Siap dipakai di pabrik.');
 };
 window.resetToSample = function(){
   if(!confirm('Reset seluruh aplikasi kembali ke data contoh awal?')) return;
-  STATE = createSeedState(false);
-  UI.openFolderId = null; UI.kipFilter = 'ALL'; UI.calcFormulaId = STATE.formulas[0] ? STATE.formulas[0].id : null;
+  STATE = normalizeState(createSeedState(false));
+  UI.openFolderId = null; UI.kipFilter = 'ALL'; UI.lotFilter = 'ALL'; UI.calcFormulaId = STATE.formulas[0] ? STATE.formulas[0].id : null;
   saveState('Reset Contoh', 'Kembali ke data contoh');
   closeModal(); render();
 };
@@ -3127,12 +4318,14 @@ window.exportChartPDF = function(){
   const totalKg = stats.reduce((a,s)=>a+s.kg,0);
   const active = stats.filter(s=>s.meter>0).length;
   const avgM = active ? Math.round(totalM/active) : 0;
-  const tHar = STATE.settings.targetHarian;
+  const tHar = Math.max(100, Number(STATE.settings.targetHarian)||9000);
+  const tMan = Math.max(100, Number(STATE.settings.targetManajer)||10000);
   const hitDays = stats.filter(s=>s.meter>=tHar).length;
+  const totLostMins = stats.reduce((a,s)=>a+(s.troubleEvents||[]).reduce((b,ev)=>b+(Number(ev.durationMins)||0),0), 0);
 
   pdf.section('1. RINGKASAN & GRAFIK PENCAPAIAN (' + getPeriodLabel() + ')');
-  pdf.text('Target Harian: ' + fmtNum(tHar,0) + ' m | Target Manajer: ' + fmtNum(STATE.settings.targetManajer,0) + ' m | Hari Tercapai: ' + hitDays + ' dari ' + active + ' hari kerja.', 9, true);
-  pdf.text('Total Pencapaian: ' + fmtNum(totalM,0) + ' meter (' + fmtNum(totalKg,0) + ' kg obat) | Rata-rata Harian: ' + fmtNum(avgM,0) + ' meter/hari.', 9, false);
+  pdf.text('Target Harian: ' + fmtNum(tHar,0) + ' m | Target Manajer: ' + fmtNum(tMan,0) + ' m | Hari Tercapai: ' + hitDays + ' dari ' + active + ' hari kerja.', 9, true);
+  pdf.text('Total Pencapaian: ' + fmtNum(totalM,0) + ' meter (' + fmtNum(totalKg,0) + ' kg obat) | Rata-rata: ' + fmtNum(avgM,0) + ' m/hari' + (totLostMins>0 ? (' | Lost Time Terukur: ' + fmtDuration(totLostMins)) : '') + '.', 9, false);
   pdf.addJpegDataUrl(jpeg, 523, 210);
 
   const paretoPdf = getTroublePareto(stats);
@@ -3145,12 +4338,58 @@ window.exportChartPDF = function(){
     fmtDateID(s.iso),
     fmtNum(s.meter,0) + ' m',
     fmtNum(s.kg,0) + ' kg',
-    s.meter >= STATE.settings.targetManajer ? 'Tembus Manajer' : (s.meter >= tHar ? 'Tercapai' : (s.meter>0 ? 'Kurang ' + fmtNum(tHar-s.meter,0) : '-')),
+    s.meter >= tMan ? 'Tembus Manajer' : (s.meter >= tHar ? 'Tercapai' : (s.meter>0 ? 'Kurang ' + fmtNum(tHar-s.meter,0) : '-')),
     s.troubles.length ? s.troubles.join('; ') : (s.meter>0 ? 'Berjalan lancar' : '-')
   ]);
-  pdf.table(['Tanggal','Meteran','Obat (kg)','Status Target','Analisis Trouble / Kelancaran'], rows, [76, 64, 58, 88, 237.28]);
+  pdf.table(['Tanggal','Meteran','Obat (kg)','Status Target','Ringkasan Trouble / Kelancaran'], rows, [76, 64, 58, 88, 237.28]);
+
+  // Section 4: Full Persistent Stage-by-Stage Trouble History Log (KIP + Lot Uncolor/Lem)
+  const detailedEvents = [];
+  stats.forEach(s => {
+    (s.troubleEvents || []).filter(ev => ev.source !== 'HARIAN').forEach(ev => detailedEvents.push(ev));
+  });
+  if(detailedEvents.length){
+    pdf.section((paretoPdf.length?'4':'3') + '. LOG LENGKAP HISTORI TROUBLE PER TAHAP (KIP & LOT UNCOLOR/LEM)');
+    pdf.table(
+      ['Tanggal','Sumber & Item','Tahap','Jam / Durasi','Deskripsi Kendala / Lost Time'],
+      detailedEvents.map(ev => [
+        fmtShortDate(ev.date),
+        '[' + ev.source + '] ' + ev.ref,
+        ev.stage,
+        ev.timeSpan || '-',
+        ev.text
+      ]),
+      [50, 145, 80, 82, 166.28]
+    );
+  }
   pdf.signature();
   pdf.save('Laporan-Grafik-Mixing-' + todayISO() + '.pdf');
+};
+
+window.exportLotsPDF = function(){
+  const list = STATE.lotBatches.filter(b => !UI.lotDate || b.date === UI.lotDate);
+  const pdf = new OfflinePDF('REKAP PRODUKSI LOT UNCOLOR (SOL) & LEM', UI.lotDate ? fmtDateID(UI.lotDate) : 'Semua Tanggal');
+  pdf.section('DAFTAR LOT PRODUKSI (' + list.length + ' Lot)');
+  const rows = list.map(b => {
+    const t = b.times || {};
+    const hTxt = (b.troubleHistory && b.troubleHistory.length)
+      ? b.troubleHistory.map(h => '[' + h.stage + (h.time?' '+h.time:'') + '] ' + h.text).join('; ')
+      : 'Lancar';
+    return [
+      b.lotNo + '\n' + fmtShortDate(b.date),
+      b.stockName + ' (' + b.category + ')',
+      fmtNum(b.targetKg,0) + (b.status==='Selesai' ? ' -> ' + fmtNum(b.actualKg||b.targetKg,0) : '') + ' kg',
+      b.status,
+      'Trn:'+(t.instruksi||'-')+' Crn:'+(t.cairan||'-')+'\nSrb:'+(t.serbuk||'-')+' Mix:'+(t.mixing||'-')+' Sls:'+(t.selesai||'-'),
+      hTxt
+    ];
+  });
+  pdf.table(['No Lot','Obat','Berat','Status','Jejak Jam','Histori Kendala per Tahap'],
+    rows.length ? rows : [['-','Belum ada Lot Produksi','-','-','-','-']],
+    [58, 92, 62, 68, 108, 135.28]
+  );
+  pdf.signature();
+  pdf.save('Rekap-Lot-Uncolor-Lem-' + todayISO() + '.pdf');
 };
 
 window.exportKipPDF = function(){
@@ -3164,8 +4403,8 @@ window.exportKipPDF = function(){
       k.desain + ' - ' + k.warna,
       fmtNum(k.meter,0) + ' m',
       'S:' + k.skinKg + ' (' + (k.skinSourceName||'-') + ')\nB:' + k.baseKg + ' (' + (k.baseSourceName||'-') + ')',
-      k.status + (k.trouble ? '\n[' + k.trouble + ']' : ((k.troubleHistory && k.troubleHistory.length) ? '\n(Riwayat: ' + k.troubleHistory.map(h=>h.text).join(', ') + ')' : '')),
-      'T:'+(t.turun||'-')+' C:'+(t.coloring||'-')+'\nA:'+(t.acc||'-')+' K:'+(t.kirim||'-')
+      k.status + ((k.troubleHistory && k.troubleHistory.length) ? '\n' + k.troubleHistory.map(h=>'['+h.stage+(h.time?' '+fmtTroubleTimeSpan(h):'')+'] '+h.text).join('; ') : (k.trouble ? '\n['+k.trouble+']' : '')),
+      'T:'+(t.turun||'-')+' C:'+(t.coloring||'-')+'\nA:'+(t.acc||'-')+' F:'+(t.filtering||'-')+' K:'+(t.kirim||'-')
     ];
   });
   pdf.table(['No KIP','Desain & Warna','Meter','Skin & Base (kg)','Status / Kendala','Jejak Jam'], rows.length ? rows : [['-','Belum ada Order KIP','-','-','-','-']], [72, 100, 48, 120, 88, 95.28]);
@@ -3177,7 +4416,7 @@ window.exportStokSisaPDF = function(){
   const pdf = new OfflinePDF('LAPORAN STOK UNCOLOR, LEM & OBAT SISA', fmtDateID(todayISO()));
   pdf.section('1. STOK UNCOLOR / SOL & LEM');
   pdf.table(['Nama Obat','Kategori','Stok (kg)','Min (kg)','Rencana (+kg)','Status'],
-    STATE.stocks.map(s=>[s.name, s.category+' ('+s.layer+')', fmtNum(s.kg,0), fmtNum(s.minKg,0), s.planKg?fmtNum(s.planKg,0):'-', s.kg<=0?'KOSONG':(s.kg<=s.minKg?'MENIPIS':'AMAN')]),
+    STATE.stocks.length ? STATE.stocks.map(s=>[s.name, s.category+' ('+s.layer+')', fmtNum(s.kg,0), fmtNum(s.minKg,0), s.planKg?fmtNum(s.planKg,0):'-', s.kg<=0?'KOSONG':(s.kg<=s.minKg?'MENIPIS':'AMAN')]) : [['Belum ada data','-','-','-','-','-']],
     [130, 95, 70, 65, 80, 83.28]
   );
   pdf.section('2. STOK OBAT SISA COATING');
@@ -3185,6 +4424,13 @@ window.exportStokSisaPDF = function(){
     STATE.sisaStocks.length ? STATE.sisaStocks.map(s=>[s.warna, s.layer, s.formula||'-', fmtNum(s.kg,0), s.lokasi||'-', s.note||'-']) : [['Tidak ada data','-','-','-','-','-']],
     [120, 50, 90, 60, 70, 133.28]
   );
+  if(STATE.lemDispatches.length){
+    pdf.section('3. RIWAYAT PENGAMBILAN LEM & SISA STOK');
+    pdf.table(['Tanggal / Jam','Jenis Lem','Diambil (kg)','Sisa Stok (kg)','Catatan'],
+      STATE.lemDispatches.slice(0,25).map(d=>[fmtShortDate(d.date)+' '+(d.time||''), d.stockName, fmtNum(d.kg,0), d.afterKg!==undefined?fmtNum(d.afterKg,0):'-', d.note||'-']),
+      [85, 115, 75, 80, 168.28]
+    );
+  }
   pdf.signature();
   pdf.save('Stok-Mixing-KAS-' + todayISO() + '.pdf');
 };
@@ -3193,7 +4439,7 @@ window.exportDOPDF = function(){
   const pdf = new OfflinePDF('CEKLIST DO BAHAN BAKU PAGI', fmtDateID(todayISO()));
   pdf.section('DAFTAR CEKLIST SERBUK & CAIRAN');
   pdf.table(['Nama Bahan Baku','Jenis','Status','Keterangan Kebutuhan DO'],
-    STATE.doItems.map(i=>[i.name, i.type, i.status, i.qtyNote||'-']),
+    STATE.doItems.length ? STATE.doItems.map(i=>[i.name, i.type, i.status, i.qtyNote||'-']) : [['Belum ada data','-','-','-']],
     [180, 75, 85, 183.28]
   );
   pdf.signature();
@@ -3223,7 +4469,8 @@ window.exportFolderPDF = function(fid){
   const pdf = new OfflinePDF('BUKU WARNA & RIWAYAT BATCH', f.title + ' (' + f.category + ')');
   pdf.section('CATATAN KRONOLOGIS: ' + f.title);
   if(!(f.entries && f.entries.length)){ pdf.text('Belum ada catatan pada folder ini.', 9, false); }
-  (f.entries||[]).forEach((e, idx)=>{
+  const sortedEntries = (f.entries||[]).slice().sort((a,b)=>((b.date||'')+' '+(b.time||'')).localeCompare((a.date||'')+' '+(a.time||'')));
+  sortedEntries.forEach((e, idx)=>{
     pdf.text((idx+1) + '. Tanggal ' + fmtDateID(e.date) + ' Jam ' + e.time + (e.accBy?' | ACC: '+e.accBy:'') + (e.pinned?' [WAJIB DIPERHATIKAN]':''), 9.5, true);
     if(e.issue) pdf.text('Kejadian/Kendala: ' + e.issue, 9, false, 10);
     if(e.printingAdjust) pdf.text('Feedback / Penambahan di Printing: ' + e.printingAdjust, 9, true, 10);
@@ -3248,6 +4495,65 @@ window.exportIdeasPDF = function(){
   });
   pdf.signature();
   pdf.save('Pengajuan-Improve-Mixing-' + todayISO() + '.pdf');
+};
+
+window.exportDailyFullPDF = function(iso){
+  const snap = getDailyArchiveSnapshot(iso || todayISO());
+  const st = snap.dayStats;
+  const pdf = new OfflinePDF('REKAP AKTIVITAS HARIAN LENGKAP (360 DERAJAT)', fmtDateID(snap.iso));
+  pdf.section('1. RINGKASAN CAPAIAN TANGGAL ' + fmtDateID(snap.iso));
+  pdf.text('Pencapaian: ' + fmtNum(st.meter,0) + ' meter (' + fmtNum(st.kg,0) + ' kg obat) | Sumber: ' + st.source + ' | Target Harian: ' + fmtNum(STATE.settings.targetHarian,0) + ' m.', 9.5, true);
+  if(st.detail) pdf.text('Catatan Lapangan [' + (st.statusNote||'Info') + ']: ' + st.detail, 9, false);
+
+  pdf.section('2. MATERI BRIEFING & INFO YANG DISAMPAIKAN (' + snap.briefings.length + ')');
+  pdf.table(['Kategori','Sasaran','Status & Jam','Isi Materi Briefing'],
+    snap.briefings.length ? snap.briefings.map(n=>[n.cat, n.audience||'Semua', n.done?('Sudah ('+fmtShortDate(n.doneDate||n.date)+' '+(n.doneTime||'')+')'):'Belum', n.text]) : [['-','-','-','Tidak ada catatan briefing tanggal ini']],
+    [95, 80, 95, 253.28]
+  );
+
+  pdf.section('3. ORDER KIP & HISTORI TROUBLE STEP-BY-STEP (' + snap.kips.length + ')');
+  pdf.table(['No KIP & Warna','Meter','Status','Jejak Jam','Histori Kendala per Tahap'],
+    snap.kips.length ? snap.kips.map(k=>{
+      const t = k.times||{};
+      const trs = (k.troubleHistory||[]).length ? k.troubleHistory.map(h=>'['+h.stage+(h.time?' '+fmtTroubleTimeSpan(h):'')+'] '+h.text).join('; ') : 'Lancar';
+      return [k.noKip+'\n'+k.desain+' '+k.warna, fmtNum(k.meter,0)+' m', k.status, 'T:'+(t.turun||'-')+' C:'+(t.coloring||'-')+'\nA:'+(t.acc||'-')+' F:'+(t.filtering||'-')+' K:'+(t.kirim||'-'), trs];
+    }) : [['-','-','-','-','Tidak ada Order KIP tanggal ini']],
+    [105, 50, 72, 108, 188.28]
+  );
+
+  pdf.section('4. LOT PRODUKSI UNCOLOR (SOL) & LEM (' + snap.lots.length + ')');
+  pdf.table(['No Lot & Obat','Berat','Status','Jejak Jam','Histori Kendala per Tahap'],
+    snap.lots.length ? snap.lots.map(b=>{
+      const t = b.times||{};
+      const trs = (b.troubleHistory||[]).length ? b.troubleHistory.map(h=>'['+h.stage+(h.time?' '+fmtTroubleTimeSpan(h):'')+'] '+h.text).join('; ') : 'Lancar';
+      return [b.lotNo+'\n'+b.stockName, fmtNum(b.actualKg||b.targetKg,0)+' kg', b.status, 'Trn:'+(t.instruksi||'-')+' Crn:'+(t.cairan||'-')+'\nSrb:'+(t.serbuk||'-')+' Mix:'+(t.mixing||'-')+' Sls:'+(t.selesai||'-'), trs];
+    }) : [['-','-','-','-','Tidak ada Lot Produksi tanggal ini']],
+    [105, 52, 72, 114, 180.28]
+  );
+
+  if(snap.shift2.length || snap.lems.length || snap.ideas.length || snap.folderEntries.length){
+    pdf.section('5. SHIFT 2, AMBIL LEM, BUKU WARNA & IDE IMPROVE');
+    const miscRows = [];
+    snap.shift2.forEach(j=>miscRows.push(['Shift 2', j.type+' ('+j.status+')', j.text]));
+    snap.lems.forEach(d=>miscRows.push(['Ambil Lem', d.stockName+' '+d.time, 'Diambil '+fmtNum(d.kg,0)+' kg'+(d.afterKg!==undefined?' | Sisa: '+fmtNum(d.afterKg,0)+' kg':'')]));
+    snap.folderEntries.forEach(fe=>miscRows.push(['Buku Warna', fe.folderTitle, (fe.entry.printingAdjust?'Printing: '+fe.entry.printingAdjust+'; ':'')+(fe.entry.issue||fe.entry.solution||'')]));
+    snap.ideas.forEach(it=>miscRows.push(['Ide/Improve', it.cat+' ('+it.status+')', it.title+(it.impact?' — '+it.impact:'')]));
+    pdf.table(['Bagian','Item / Status','Keterangan'], miscRows, [80, 145, 298.28]);
+  }
+  pdf.signature();
+  pdf.save('Rekap-Harian-Lengkap-' + snap.iso + '.pdf');
+};
+
+window.exportBriefingArchivePDF = function(){
+  const list = STATE.briefingNotes.slice().sort((a,b)=>((b.doneDate||b.date||'')+' '+(b.doneTime||'')).localeCompare((a.doneDate||a.date||'')+' '+(a.doneTime||'')));
+  const pdf = new OfflinePDF('ARSIP & BUKTI MATERI BRIEFING OPERATOR', 'Total ' + list.length + ' Catatan');
+  pdf.section('DAFTAR MATERI YANG PERNAH DI-BRIEFING-KAN');
+  pdf.table(['Tgl Catat','Kategori & Sasaran','Status Penyampaian','Isi Materi / Aturan Baru'],
+    list.length ? list.map(n=>[fmtShortDate(n.date), n.cat+'\n('+ (n.audience||'Semua') +')', n.done?('Sudah\n'+fmtShortDate(n.doneDate||n.date)+' '+(n.doneTime||'')):'Belum', n.text]) : [['-','-','-','Belum ada data']],
+    [58, 105, 88, 272.28]
+  );
+  pdf.signature();
+  pdf.save('Arsip-Briefing-Mixing-' + todayISO() + '.pdf');
 };
 
 // ===== INSTANT SYNCHRONOUS BOOT =====
